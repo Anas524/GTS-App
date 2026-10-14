@@ -150,6 +150,7 @@ $(document)
 
         const $list = $('#matViewerList').empty();
         let firstFile = null;
+        let viewerFileNumber = 1;
 
         types.forEach(type => {
           const files = Array.isArray(data[type.key]) ? data[type.key] : [];
@@ -165,25 +166,49 @@ $(document)
           if (!files.length) {
             $group.append(`<div class="text-xs text-slate-400 px-2 py-1">Not uploaded</div>`);
           } else {
-            files.forEach(file => {
+            files.forEach((file, index) => {
               if (!firstFile) firstFile = file.url;
 
-              const $btn = $(`
-                  <button type="button"
-                    class="mat-view-item w-full text-left border border-slate-200 rounded-xl px-3 py-2 mb-1 hover:bg-slate-50">
-                    <div class="text-xs pm-subtext truncate">${file.name}</div>
+              const numberClass = {
+                invoice: 'mat-file-number--invoice',
+                receipt: 'mat-file-number--receipt',
+                note: 'mat-file-number--note'
+              }[type.key] || '';
+
+              const $item = $(`
+                <div
+                  class="mat-view-item border border-slate-200 rounded-xl mb-2 hover:bg-slate-50"
+                  data-url="${file.url}"
+                  data-name="${file.name || ''}"
+                >
+                  <button
+                    type="button"
+                    class="mat-view-preview-btn"
+                    title="${file.name || ''}"
+                  >
+                    <span class="mat-file-number ${numberClass}">
+                      ${viewerFileNumber}
+                    </span>
+                    <span class="mat-view-file-name">${file.name || 'Unnamed file'}</span>
                   </button>
-                `);
 
-              $btn.attr('data-url', file.url);
+                  <button
+                    type="button"
+                    class="mat-att-del-btn mat-view-delete-btn"
+                    data-id="${id}"
+                    data-type="${type.key}"
+                    data-index="${index}"
+                    title="Delete file"
+                    aria-label="Delete ${file.name || 'file'}"
+                  >
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </div>
+              `);
 
-              $btn.on('click', function () {
-                $('#matViewerList .mat-view-item').removeClass('ring-2 ring-slate-400');
-                $btn.addClass('ring-2 ring-slate-400');
-                openPreview(file.url);
-              });
+              viewerFileNumber++;
 
-              $group.append($btn);
+              $group.append($item);
             });
           }
 
@@ -191,8 +216,14 @@ $(document)
         });
 
         if (firstFile) {
-          $('#matViewerList .mat-view-item').first().addClass('ring-2 ring-slate-400');
-          openPreview(firstFile);
+          const $firstItem = $('#matViewerList .mat-view-item').first();
+
+          $firstItem.addClass('ring-2 ring-slate-400');
+
+          openPreview(
+            $firstItem.attr('data-url'),
+            $firstItem.attr('data-name') || ''
+          );
         }
 
         updateRowAttachmentBadge(id, data || {});
@@ -204,11 +235,19 @@ $(document)
 
 $(document)
   .off('click.matViewPick')
-  .on('click.matViewPick', '.mat-view-item[data-url]', function () {
-    const url = $(this).data('url');
-    const name = $(this).data('name') || '';
-    $('#matViewerList .mat-view-item').removeClass('ring-2 ring-slate-400');
-    $(this).addClass('ring-2 ring-slate-400');
+  .on('click.matViewPick', '.mat-view-preview-btn', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const $item = $(this).closest('.mat-view-item');
+    const url = $item.attr('data-url');
+    const name = $item.attr('data-name') || '';
+
+    $('#matViewerList .mat-view-item')
+      .removeClass('ring-2 ring-slate-400');
+
+    $item.addClass('ring-2 ring-slate-400');
+
     window.openPreview(url, name);
   });
 
@@ -240,6 +279,7 @@ function renderExistingList(data, rowId) {
   ];
 
   const $list = $('#matExistingList').empty();
+  let uploadFileNumber = 1;
 
   types.forEach(type => {
     const files = Array.isArray(data?.[type.key]) ? data[type.key] : [];
@@ -254,18 +294,39 @@ function renderExistingList(data, rowId) {
       $group.append(`<div class="text-xs text-slate-400">Not uploaded</div>`);
     } else {
       files.forEach((file, index) => {
+
+        const numberClass = {
+          invoice: 'mat-file-number--invoice',
+          receipt: 'mat-file-number--receipt',
+          note: 'mat-file-number--note'
+        }[type.key] || '';
+
         $group.append(`
-          <div class="flex items-center justify-between text-xs mb-1">
-            <span class="truncate">${file.name}</span>
-            <button type="button"
-              class="mat-att-del-btn text-red-600"
-              data-id="${rowId}"
-              data-type="${type.key}"
-              data-index="${index}">
-              <i class="bi bi-trash"></i>
-            </button>
-          </div>
-        `);
+        <div class="mat-upload-file-row">
+
+          <span class="mat-file-number ${numberClass}">
+            ${uploadFileNumber}
+          </span>
+
+          <span class="mat-upload-file-name" title="${file.name || ''}">
+            ${file.name || 'Unnamed file'}
+          </span>
+
+          <button
+            type="button"
+            class="mat-att-del-btn mat-upload-delete-btn"
+            data-id="${rowId}"
+            data-type="${type.key}"
+            data-index="${index}"
+            title="Delete file"
+          >
+            <i class="bi bi-trash"></i>
+          </button>
+
+        </div>
+      `);
+
+        uploadFileNumber++;
       });
     }
 
@@ -786,6 +847,16 @@ function initMaterialLogic() {
 
     // drafts are not submitted/loaded -> icon stays hidden (fine)
     toggleUpdateButtonForDetail($detailRow);
+
+    // Scroll to the newly added row
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        $headerRow[0]?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center'
+        });
+      }, 100);
+    });
   });
 
   // On blur or input: adjust based on content
@@ -1376,15 +1447,31 @@ function initMaterialLogic() {
     })
       .done(function (res) {
 
-        // THIS IS YOUR FIX 2 LOCATION
         if (res?.attachments) {
           window.__matAttCache[id] = res.attachments;
         }
 
-        setUploadLabels(window.__matAttCache[id] || {});
-        renderExistingList(window.__matAttCache[id] || {}, id);
-        updateRowAttachmentBadge(id, window.__matAttCache[id] || {});
-      })
+        const updatedAttachments = window.__matAttCache[id] || {};
+
+        // Refresh Upload Modal
+        setUploadLabels(updatedAttachments);
+        renderExistingList(updatedAttachments, id);
+
+        // Update row attachment badge
+        updateRowAttachmentBadge(id, updatedAttachments);
+
+        // If deletion came from Viewer Modal, refresh Viewer immediately
+        if ($(this).hasClass('mat-view-delete-btn')) {
+
+          resetViewer();
+
+          const $viewBtn = $(`.view-btn[data-id="${id}"]`);
+
+          if ($viewBtn.length) {
+            $viewBtn.trigger('click');
+          }
+        }
+      }.bind(this))
       .fail(function () {
         alert('Delete failed');
       });
@@ -1434,23 +1521,40 @@ function initMaterialLogic() {
     })
       .done(function (res) {
 
-        window.__matAttCache[id] = res?.attachments ?? {};
+        // Update attachment cache with fresh server response
+        window.__matAttCache[id] =
+          res?.attachments ?? window.__matAttCache[id] ?? {};
 
-        updateRowAttachmentBadge(id, window.__matAttCache[id]);
+        const updatedAttachments = window.__matAttCache[id];
+
+        // Update attachment count badge immediately
+        updateRowAttachmentBadge(id, updatedAttachments);
+
+        // Clear only the newly selected upload inputs
+        $('#matInvoiceInput, #matReceiptInput, #matNoteInput').val('');
+
+        // Clear the temporary selected-file labels first
+        $('#matInvoiceLabel, #matReceiptLabel, #matNoteLabel')
+          .text('No file selected yet.');
 
         alert(res?.message ?? 'Attachments saved.');
 
-        hidePM($upModal);
+        // IMPORTANT:
+        // Do not close modal
+        // Do not reload material table
+        // Stay exactly at current scroll position and current row
 
         fastLoadAttachments(id).then(() => {
 
-          updateRowAttachmentBadge(
-            id,
-            window.__matAttCache[id]
-          );
+          const freshAttachments =
+            window.__matAttCache[id] || {};
 
-          loadGtsMaterials();
+          // Refresh uploaded files inside this same open modal
+          setUploadLabels(freshAttachments);
+          renderExistingList(freshAttachments, id);
 
+          // Keep row badge correct
+          updateRowAttachmentBadge(id, freshAttachments);
         });
 
       })
@@ -1516,12 +1620,18 @@ function initMaterialLogic() {
 
   $('#supplierFilter').on('change', applyMaterialFilters);
 
+  $('#materialFromMonth, #materialToMonth')
+    .on('change', applyMaterialFilters);
+
+  $('#materialValueSort')
+    .on('change', applyMaterialFilters);
+
   if (!$('#supplierFilter').hasClass('select2-hidden-accessible')) {
     $('#supplierFilter').select2({
-        width: '100%',
-        dropdownAutoWidth: true,
-        dropdownParent: $('#supplierFilter').parent(),
-        minimumResultsForSearch: 8
+      width: '100%',
+      dropdownAutoWidth: true,
+      dropdownParent: $('#supplierFilter').parent(),
+      minimumResultsForSearch: 8
     });
   }
 }
@@ -1866,13 +1976,32 @@ function applyMaterialFilters() {
       .toLowerCase()
       .trim();
 
+  const fromMonth =
+    ($('#materialFromMonth').val() || '').trim();
+
+  const toMonth =
+    ($('#materialToMonth').val() || '').trim();
+
+  const valueSort =
+    ($('#materialValueSort').val() || '').trim();
+
+
+  // =====================================================
+  // FILTER ROWS
+  // =====================================================
+
   $('#materialTableBody .header-row').each(function () {
 
     const $header = $(this);
     const $detail = $header.next('.detail-row');
 
+    // Exact ISO date: YYYY-MM-DD
     const invoiceDate =
-      $header.find('.mh-date-text').text().toLowerCase();
+      ($header.find('.mh-invoice-date').val() || '').trim();
+
+    // Convert YYYY-MM-DD -> YYYY-MM
+    const invoiceMonth =
+      invoiceDate ? invoiceDate.slice(0, 7) : '';
 
     const supplierName =
       ($header.find('.mh-supplier-name').val() || '')
@@ -1886,6 +2015,10 @@ function applyMaterialFilters() {
       ($header.find('.mh-invoice-no').val() || '')
         .toLowerCase();
 
+    const invoiceDateText =
+      ($header.find('.mh-date-text').text() || '')
+        .toLowerCase();
+
     const detailInputs = $detail
       .find('input, textarea')
       .map(function () {
@@ -1895,30 +2028,115 @@ function applyMaterialFilters() {
       .join(' ')
       .toLowerCase();
 
-    const detailText = $detail.text().toLowerCase();
+    const detailText =
+      $detail.text().toLowerCase();
 
     const rowText = `
-        ${invoiceDate}
-        ${invoiceNo}
-        ${supplierName}
-        ${brief}
-        ${detailInputs}
-        ${detailText}
+      ${invoiceDateText}
+      ${invoiceNo}
+      ${supplierName}
+      ${brief}
+      ${detailInputs}
+      ${detailText}
     `;
 
+
+    // Search
     const searchMatch =
       !keyword || rowText.includes(keyword);
 
+
+    // Supplier
     const supplierMatch =
       !supplier || supplierName === supplier;
 
+
+    // From month — inclusive
+    const fromMatch =
+      !fromMonth ||
+      (invoiceMonth && invoiceMonth >= fromMonth);
+
+
+    // To month — inclusive
+    const toMatch =
+      !toMonth ||
+      (invoiceMonth && invoiceMonth <= toMonth);
+
+
     const show =
-      searchMatch && supplierMatch;
+      searchMatch &&
+      supplierMatch &&
+      fromMatch &&
+      toMatch;
+
 
     $header.toggle(show);
 
     if (!show) {
       $detail.hide();
+    }
+  });
+
+  // =====================================================
+  // SORT ROWS
+  // =====================================================
+
+  const rowPairs = [];
+
+  $('#materialTableBody .header-row').each(function () {
+
+    const $header = $(this);
+    const $detail = $header.next('.detail-row');
+
+    const totalMaterial =
+      Number(
+        String(
+          $header.find('.header-total-material').text() || '0'
+        ).replace(/[^0-9.\-]/g, '')
+      ) || 0;
+
+    const invoiceDate =
+      ($header.find('.mh-invoice-date').val() || '').trim();
+
+    rowPairs.push({
+      header: $header,
+      detail: $detail,
+      totalMaterial,
+      invoiceDate
+    });
+  });
+
+  rowPairs.sort(function (a, b) {
+
+    if (valueSort === 'low-high') {
+      return a.totalMaterial - b.totalMaterial;
+    }
+
+    if (valueSort === 'high-low') {
+      return b.totalMaterial - a.totalMaterial;
+    }
+
+    // Default Order:
+    // restore normal Invoice Date arrangement
+    return a.invoiceDate.localeCompare(b.invoiceDate);
+  });
+
+  const $tableBody = $('#materialTableBody');
+
+  rowPairs.forEach(function (pair) {
+    $tableBody.append(pair.header, pair.detail);
+  });
+
+
+  // Renumber S.No after filtering / sorting
+  let visibleSerial = 1;
+
+  $('#materialTableBody .header-row').each(function () {
+
+    if ($(this).is(':visible')) {
+      $(this)
+        .find('td:first')
+        .text(visibleSerial++);
     }
   });
 }

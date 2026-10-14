@@ -185,21 +185,58 @@ $(function () {
         }
     });
 
+    function dhToggleSelectedFile($ctx) {
+        if (typeof dhFileSelectionMode === 'undefined' || !dhFileSelectionMode) {
+            return false;
+        }
+
+        const id = String($ctx.attr('data-att-id') || '');
+        if (!id) return true;
+
+        if (dhSelectedFileIds.has(id)) {
+            dhSelectedFileIds.delete(id);
+        } else {
+            dhSelectedFileIds.add(id);
+        }
+
+        dhUpdateBulkSelectionUI();
+        return true;
+    }
+
     $(document).on('click', '[data-file-card]', function (e) {
+        // Keep three-dot menu actions and links working normally.
         if ($(e.target).closest('button, a').length) return;
 
         const $ctx = $(this);
-        if (!$ctx.length) return;
 
+        // Selection mode: select the card instead of opening it.
+        if (dhToggleSelectedFile($ctx)) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+        }
+
+        // Normal mode: open the file.
         openSingleFileViewer($ctx);
     });
 
     $(document).on('click', '[data-file-row]', function (e) {
-        if ($(e.target).closest('button, a, .dh-list-action-cell, .dh-list-action-anchor, [data-file-menu]').length) return;
+        if ($(e.target).closest(
+            'button, a, .dh-list-action-cell, .dh-list-action-anchor, [data-file-menu]'
+        ).length) {
+            return;
+        }
 
         const $ctx = $(this);
-        if (!$ctx.length) return;
 
+        // Selection mode: select the row instead of opening it.
+        if (dhToggleSelectedFile($ctx)) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+        }
+
+        // Normal mode: open the file.
         openSingleFileViewer($ctx);
     });
 
@@ -975,6 +1012,8 @@ $(function () {
             const $ctx = getFileContext(this);
             pendingFileMoveUrl = $ctx.data('move-url') || '';
 
+            pendingBulkFileMove = false;
+
             selectedMoveFolderId = '';
             $fileMoveFolderId.val('');
             moveTreeState.term = '';
@@ -988,6 +1027,428 @@ $(function () {
             setTimeout(function () {
                 $fileMoveSearch.trigger('focus');
             }, 60);
+        });
+
+        // ---------- Bulk move selected files ----------
+        $('#dh-move-selected-files').on('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            if (!dhSelectedFileIds || dhSelectedFileIds.size === 0) {
+                alert('Please select at least one file.');
+                return;
+            }
+
+            const bulkUrl = $(this).attr('data-bulk-move-url');
+
+            if (!bulkUrl) {
+                alert('Bulk move URL was not found. Please check the button in show.blade.php.');
+                return;
+            }
+
+            pendingBulkFileMove = true;
+            pendingFileMoveUrl = bulkUrl;
+
+            selectedMoveFolderId = '';
+            $fileMoveFolderId.val('');
+            moveTreeState.term = '';
+            moveTreeState.expanded = {};
+
+            closeFileMenus();
+            $fileMoveSearch.val('');
+            renderFileMoveTree();
+
+            // Reuse the existing destination-folder tree modal.
+            $fileMoveModal.removeClass('hidden').addClass('flex');
+
+            setTimeout(function () {
+                $fileMoveSearch.trigger('focus');
+            }, 60);
+        });
+
+        // ---------- Folder tree move modal ----------
+
+        const $folderMoveModal = $('#dh-folder-move-modal');
+        const $folderMoveForm = $('#dh-folder-move-form');
+        const $folderMoveTarget = $('#dh-folder-move-target');
+        const $folderMoveTree = $('#dh-folder-move-tree');
+        const $folderMoveSearch = $('#dh-folder-move-search');
+        const $folderMoveSelected = $('#dh-folder-move-selected');
+        const $folderMoveSourceName = $('#dh-folder-move-source-name');
+        const $folderMoveEmpty = $('#dh-folder-move-empty');
+        const $folderMoveConfirm = $('#dh-folder-move-confirm');
+
+        let dhMoveSourceId = '';
+        let dhMoveSourceParentId = '';
+        let dhMoveUrl = '';
+        let dhMoveSelectedId = '';
+        let dhMoveSearchTerm = '';
+        let dhMoveExpanded = {};
+        let dhMoveTreeMap = { byParent: {}, byId: {} };
+
+        const dhMoveFolders = Array.isArray(window.dhMoveFolderOptions)
+            ? window.dhMoveFolderOptions
+            : [];
+
+        function dhMoveEscape(value) {
+            return String(value ?? '').replace(/[&<>"']/g, function (char) {
+                return {
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#039;'
+                }[char];
+            });
+        }
+
+        function dhBuildMoveTree() {
+            const byParent = {};
+            const byId = {};
+
+            dhMoveFolders.forEach(function (folder) {
+                const id = String(folder.id);
+                const parentId = folder.parent_id == null
+                    ? 'root'
+                    : String(folder.parent_id);
+
+                byId[id] = folder;
+
+                if (!byParent[parentId]) {
+                    byParent[parentId] = [];
+                }
+
+                byParent[parentId].push(folder);
+            });
+
+            Object.values(byParent).forEach(function (items) {
+                items.sort(function (a, b) {
+                    return String(a.name).localeCompare(String(b.name));
+                });
+            });
+
+            dhMoveTreeMap = { byParent, byId };
+        }
+
+        function dhGetMoveDescendants(folderId, result = new Set()) {
+            const id = String(folderId);
+
+            (dhMoveTreeMap.byParent[id] || []).forEach(function (child) {
+                const childId = String(child.id);
+
+                if (result.has(childId)) return;
+
+                result.add(childId);
+                dhGetMoveDescendants(childId, result);
+            });
+
+            return result;
+        }
+
+        function dhMovePath(folderId) {
+            const parts = [];
+            const visited = new Set();
+            let current = dhMoveTreeMap.byId[String(folderId)];
+
+            while (current && !visited.has(String(current.id))) {
+                const id = String(current.id);
+                visited.add(id);
+                parts.unshift(String(current.name));
+
+                current = current.parent_id == null
+                    ? null
+                    : dhMoveTreeMap.byId[String(current.parent_id)];
+            }
+
+            return parts.join(' / ');
+        }
+
+        function dhMoveNodeMatches(folder, term) {
+            if (!term) return true;
+
+            const id = String(folder.id);
+            const nameMatches = String(folder.name || '')
+                .toLowerCase()
+                .includes(term);
+
+            const pathMatches = dhMovePath(id)
+                .toLowerCase()
+                .includes(term);
+
+            const childMatches = (dhMoveTreeMap.byParent[id] || [])
+                .some(child => dhMoveNodeMatches(child, term));
+
+            return nameMatches || pathMatches || childMatches;
+        }
+
+        function dhRenderMoveNodes(parentKey, level, blockedIds, currentParentId) {
+            const folders = dhMoveTreeMap.byParent[parentKey] || [];
+            let html = '';
+
+            folders.forEach(function (folder) {
+                if (!dhMoveNodeMatches(folder, dhMoveSearchTerm)) return;
+
+                const id = String(folder.id);
+                const children = dhMoveTreeMap.byParent[id] || [];
+                const hasChildren = children.length > 0;
+
+                const isSource = id === dhMoveSourceId;
+                const isCurrentParent = id === dhMoveSourceParentId;
+                const isBlocked = blockedIds.has(id);
+                const isDisabled = isSource || isCurrentParent || isBlocked;
+
+                const isSelected = id === dhMoveSelectedId;
+                const isExpanded = !!dhMoveExpanded[id] || !!dhMoveSearchTerm;
+
+                const label = isSource
+                    ? 'Current folder'
+                    : isCurrentParent
+                        ? 'Current parent'
+                        : isBlocked
+                            ? 'Inside current folder'
+                            : folder.parent_id == null
+                                ? 'Main folder'
+                                : 'Subfolder';
+
+                html += `
+                    <div class="mb-1" data-dh-move-node="${id}">
+                        <div
+                            class="flex items-center gap-1 rounded-xl border
+                                ${isSelected ? 'border-sky-300 bg-sky-50' : 'border-transparent'}
+                                ${isDisabled ? 'opacity-60' : 'hover:bg-slate-50'}"
+                            style="margin-left:${level * 18}px">
+
+                            <button type="button"
+                                class="flex h-8 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100
+                                    ${hasChildren ? '' : 'invisible'}"
+                                data-dh-move-toggle="${id}"
+                                aria-label="${isExpanded ? 'Collapse folder' : 'Expand folder'}">
+                                <i class="fa-solid ${isExpanded ? 'fa-chevron-down' : 'fa-chevron-right'} text-[10px]"></i>
+                            </button>
+
+                            <button type="button"
+                                data-dh-move-pick="${id}"
+                                ${isDisabled ? 'disabled' : ''}
+                                title="${dhMoveEscape(dhMovePath(id))}"
+                                class="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left
+                                    ${isDisabled ? 'cursor-not-allowed' : 'cursor-pointer'}
+                                    ${isSelected ? 'text-sky-800' : 'text-slate-700'}">
+
+                                <i class="fa-solid ${isExpanded && hasChildren ? 'fa-folder-open' : 'fa-folder'} shrink-0
+                                    ${isSelected ? 'text-sky-600' : 'text-sky-500'}"></i>
+
+                                <span class="min-w-0 flex-1">
+                                    <span class="block break-words text-xs font-medium">
+                                        ${dhMoveEscape(folder.name)}
+                                    </span>
+                                    <span class="block break-words text-[10px] text-slate-400">
+                                        ${dhMoveEscape(label)}
+                                    </span>
+                                </span>
+
+                                ${isSelected
+                                    ? '<i class="fa-solid fa-circle-check text-sky-600"></i>'
+                                    : isDisabled
+                                        ? '<i class="fa-solid fa-lock text-[10px] text-slate-400"></i>'
+                                        : ''}
+                            </button>
+                        </div>
+
+                        ${hasChildren && isExpanded
+                            ? `<div class="mt-1">
+                                ${dhRenderMoveNodes(id, level + 1, blockedIds, currentParentId)}
+                            </div>`
+                            : ''}
+                    </div>
+                `;
+            });
+
+            return html;
+        }
+
+        function dhRenderMoveTree() {
+            const blockedIds = dhGetMoveDescendants(dhMoveSourceId);
+
+            const html = dhRenderMoveNodes(
+                'root',
+                0,
+                blockedIds,
+                dhMoveSourceParentId
+            );
+
+            $folderMoveTree.html(html);
+            $folderMoveEmpty.toggleClass('hidden', !!html.trim());
+
+            if (dhMoveSelectedId) {
+                const selected = dhMoveTreeMap.byId[dhMoveSelectedId];
+
+                $folderMoveSelected.text(
+                    selected ? dhMovePath(dhMoveSelectedId) : 'No destination selected'
+                );
+            } else {
+                $folderMoveSelected.text('No destination selected');
+            }
+
+            $folderMoveConfirm.prop('disabled', !dhMoveSelectedId);
+        }
+
+        function dhCloseMoveModal() {
+            dhMoveSourceId = '';
+            dhMoveSourceParentId = '';
+            dhMoveUrl = '';
+            dhMoveSelectedId = '';
+            dhMoveSearchTerm = '';
+            dhMoveExpanded = {};
+
+            $folderMoveTarget.val('');
+            $folderMoveSearch.val('');
+            $folderMoveTree.empty();
+
+            $folderMoveSelected.text('No destination selected');
+            $folderMoveSourceName.text('Select a folder');
+            $folderMoveConfirm.prop('disabled', true);
+
+            $folderMoveModal.removeClass('flex').addClass('hidden');
+        }
+
+        $(document).on('click', '[data-folder-move-btn]', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const $ctx = getFolderContext(this);
+            if (!$ctx.length) {
+                alert('Could not identify the subfolder.');
+                return;
+            }
+
+            dhMoveSourceId = String($ctx.attr('data-folder-id') || '');
+            dhMoveSourceParentId = String($ctx.attr('data-folder-parent-id') || '');
+            dhMoveUrl = $ctx.attr('data-folder-move-url') || '';
+
+            if (!dhMoveSourceId || !dhMoveUrl) {
+                alert('Subfolder move information is missing.');
+                return;
+            }
+
+            if (!dhMoveFolders.length) {
+                alert('Folder tree data is unavailable. Please refresh the page.');
+                return;
+            }
+
+            dhBuildMoveTree();
+
+            const source = dhMoveTreeMap.byId[dhMoveSourceId];
+
+            if (!source) {
+                alert('The selected folder was not found in the folder tree.');
+                return;
+            }
+
+            $folderMoveSourceName.text(source.name);
+            dhMoveSelectedId = '';
+            dhMoveSearchTerm = '';
+            dhMoveExpanded = {};
+
+            // Expand the current parent's branch so the existing location is clear.
+            if (dhMoveSourceParentId) {
+                dhMoveExpanded[dhMoveSourceParentId] = true;
+            }
+
+            // Expand top-level branches for easier browsing.
+            (dhMoveTreeMap.byParent['root'] || []).forEach(function (root) {
+                dhMoveExpanded[String(root.id)] = true;
+            });
+
+            $folderMoveTarget.val('');
+            $folderMoveSearch.val('');
+            $folderMoveForm.attr('action', dhMoveUrl);
+
+            closeFileMenus();
+
+            dhRenderMoveTree();
+            $folderMoveModal.removeClass('hidden').addClass('flex');
+
+            setTimeout(function () {
+                $folderMoveSearch.trigger('focus');
+            }, 50);
+        });
+
+        $(document).on('click', '[data-dh-move-toggle]', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const id = String($(this).attr('data-dh-move-toggle'));
+            dhMoveExpanded[id] = !dhMoveExpanded[id];
+
+            dhRenderMoveTree();
+        });
+
+        $(document).on('click', '[data-dh-move-pick]', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            if ($(this).prop('disabled')) return;
+
+            dhMoveSelectedId = String($(this).attr('data-dh-move-pick'));
+            $folderMoveTarget.val(dhMoveSelectedId);
+
+            // Expand its ancestors so the selected folder's location is visible.
+            let current = dhMoveTreeMap.byId[dhMoveSelectedId];
+            const visited = new Set();
+
+            while (current && current.parent_id != null) {
+                const id = String(current.id);
+
+                if (visited.has(id)) break;
+                visited.add(id);
+
+                const parentId = String(current.parent_id);
+                dhMoveExpanded[parentId] = true;
+                current = dhMoveTreeMap.byId[parentId];
+            }
+
+            dhRenderMoveTree();
+        });
+
+        $folderMoveSearch.on('input', function () {
+            dhMoveSearchTerm = String($(this).val() || '').trim().toLowerCase();
+            dhRenderMoveTree();
+        });
+
+        $(document).on('click', '[data-dh-folder-move-close]', function (e) {
+            e.preventDefault();
+            dhCloseMoveModal();
+        });
+
+        $folderMoveModal.on('click', function (e) {
+            if (e.target === this) dhCloseMoveModal();
+        });
+
+        $(document).on('keydown.dhFolderMove', function (e) {
+            if (e.key === 'Escape' && !$folderMoveModal.hasClass('hidden')) {
+                dhCloseMoveModal();
+            }
+        });
+
+        $folderMoveForm.on('submit', function (e) {
+            const targetId = String($folderMoveTarget.val() || '');
+
+            if (!dhMoveUrl || !targetId || targetId !== dhMoveSelectedId) {
+                e.preventDefault();
+                alert('Please select a valid destination folder.');
+                return;
+            }
+
+            const blockedIds = dhGetMoveDescendants(dhMoveSourceId);
+
+            if (
+                targetId === dhMoveSourceId ||
+                targetId === dhMoveSourceParentId ||
+                blockedIds.has(targetId)
+            ) {
+                e.preventDefault();
+                alert('Please choose a different destination folder.');
+            }
         });
 
         $(document).on('click', '[data-file-trash]', function (e) {
@@ -1628,6 +2089,13 @@ $(function () {
         const $ctx = getFileContext(this);
         if (!$ctx.length) return;
 
+        // Clicking Open inside the three-dot menu must always open the file.
+        const isMenuOpenAction = $(this).closest('[data-file-menu]').length > 0;
+
+        if (!isMenuOpenAction && dhToggleSelectedFile($ctx)) {
+            return;
+        }
+
         closeFileMenus();
         openSingleFileViewer($ctx);
     });
@@ -1725,6 +2193,70 @@ $(function () {
         });
     });
 
+    // ---------- Bulk file selection ----------
+    let dhFileSelectionMode = false;
+    const dhSelectedFileIds = new Set();
+
+    const $dhSelectionToggle = $('#dh-toggle-file-selection');
+    const $dhBulkToolbar = $('#dh-bulk-file-toolbar');
+    const $dhBulkCount = $('#dh-bulk-file-count');
+    const $dhMoveSelected = $('#dh-move-selected-files');
+
+    function dhUpdateBulkSelectionUI() {
+        const count = dhSelectedFileIds.size;
+
+        $dhBulkCount.text(count);
+        $dhBulkToolbar.toggleClass('hidden', !dhFileSelectionMode);
+        $dhBulkToolbar.toggleClass('flex', dhFileSelectionMode);
+        $dhMoveSelected.prop('disabled', count === 0);
+
+        $dhSelectionToggle.find('span').text(
+            dhFileSelectionMode ? 'Cancel selection' : 'Select files'
+        );
+
+        $dhSelectionToggle.find('i').attr(
+            'class',
+            dhFileSelectionMode
+                ? 'fa-solid fa-xmark'
+                : 'fa-regular fa-square-check'
+        );
+
+        $('[data-file-card], [data-file-row]').each(function () {
+            const $item = $(this);
+            const id = String($item.attr('data-att-id') || '');
+            const selected = dhSelectedFileIds.has(id);
+
+            $item.toggleClass('dh-bulk-file-selected', selected);
+            $item.toggleClass('cursor-pointer', dhFileSelectionMode);
+        });
+    }
+
+    $dhSelectionToggle.on('click', function () {
+        dhFileSelectionMode = !dhFileSelectionMode;
+
+        if (!dhFileSelectionMode) {
+            dhSelectedFileIds.clear();
+        }
+
+        dhUpdateBulkSelectionUI();
+    });
+
+    $('#dh-select-all-files').on('click', function () {
+        if (!dhFileSelectionMode) return;
+
+        $('[data-file-card]').each(function () {
+            const id = String($(this).attr('data-att-id') || '');
+            if (id) dhSelectedFileIds.add(id);
+        });
+
+        dhUpdateBulkSelectionUI();
+    });
+
+    $('#dh-clear-selected-files').on('click', function () {
+        dhSelectedFileIds.clear();
+        dhUpdateBulkSelectionUI();
+    });
+
     const $fileMoveModal = $('#dh-file-move-modal');
     const $fileMoveForm = $('#dh-file-move-form');
     const $fileMoveFolderId = $('#dh-file-move-folder-id');
@@ -1734,7 +2266,10 @@ $(function () {
     const $fileMoveSelectedLabel = $('#dh-file-move-selected-label');
     const $fileMoveClear = $('#dh-file-move-clear');
 
+    const $folderMoveModal = $('#dh-folder-move-modal');
+
     let pendingFileMoveUrl = '';
+    let pendingBulkFileMove = false;
     let selectedMoveFolderId = '';
     let moveTreeData = [];
     let moveTreeState = {
@@ -1882,11 +2417,9 @@ $(function () {
         });
 
         if (currentFolderNode) {
+            // Don't offer the folder we're already viewing as a destination.
+            // Its descendants are valid destinations for files.
             blockedIds.add(String(currentFolderNode.id));
-
-            getMoveDescendantIds(currentFolderNode.id, treeMap).forEach(function (id) {
-                blockedIds.add(String(id));
-            });
         }
 
         const html = renderMoveTreeNodes('root', 0, treeMap, blockedIds);
@@ -2004,11 +2537,38 @@ $(function () {
             return;
         }
 
+        const isBulkMove = pendingBulkFileMove;
+
+        // Set the destination and form action for both move types.
         $fileMoveForm.attr('action', pendingFileMoveUrl);
         $fileMoveFolderId.val(selectedMoveFolderId);
 
+        // Remove any previously generated bulk ID fields.
+        $fileMoveForm.find('[data-bulk-attachment-id]').remove();
+
+        if (isBulkMove) {
+            if (!dhSelectedFileIds || dhSelectedFileIds.size === 0) {
+                alert('Please select at least one file.');
+                return;
+            }
+
+            dhSelectedFileIds.forEach(function (id) {
+                $('<input>', {
+                    type: 'hidden',
+                    name: 'attachment_ids[]',
+                    value: id,
+                    'data-bulk-attachment-id': '1'
+                }).appendTo($fileMoveForm);
+            });
+        }
+
+        // Reset the mode before closing the modal.
+        pendingBulkFileMove = false;
+
         closeFileMenus();
         closeFileMoveModal({ preserveFormValue: true });
+
+        // Submit the existing form to the selected route.
         $fileMoveForm.trigger('submit');
     });
 

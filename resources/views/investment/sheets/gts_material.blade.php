@@ -32,22 +32,75 @@
     + Add Row
   </button>
 
-  <div class="flex flex-wrap gap-6 mb-5 items-center">
+  <div class="flex flex-wrap gap-4 mb-5 items-end">
 
-    <div class="relative w-[380px]">
+    <!-- Search -->
+    <div class="relative w-[320px]">
+        <label class="block text-xs font-semibold text-gray-600 mb-1">
+            Search
+        </label>
+
         <input
             id="materialSearch"
-            class="w-full h-11 rounded-lg border border-gray-300 px-4 shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            type="text"
+            class="allow-when-closed w-full h-11 rounded-lg border border-gray-300 px-4 shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             placeholder="Search invoice, supplier, description..."
         >
     </div>
 
+    <!-- Supplier -->
     <div class="relative w-[320px]">
+        <label class="block text-xs font-semibold text-gray-600 mb-1">
+            Supplier
+        </label>
+
         <select
             id="supplierFilter"
-            class="w-full h-11 rounded-lg border border-gray-300 bg-white"
+            class="allow-when-closed w-full h-11 rounded-lg border border-gray-300 bg-white"
         >
             <option value="">All Suppliers</option>
+        </select>
+    </div>
+
+    <!-- From Month -->
+    <div class="relative w-[190px]">
+        <label class="block text-xs font-semibold text-gray-600 mb-1">
+            From Month
+        </label>
+
+        <input
+            id="materialFromMonth"
+            type="month"
+            class="allow-when-closed w-full h-11 rounded-lg border border-gray-300 px-3 bg-white shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+        >
+    </div>
+
+    <!-- To Month -->
+    <div class="relative w-[190px]">
+        <label class="block text-xs font-semibold text-gray-600 mb-1">
+            To Month
+        </label>
+
+        <input
+            id="materialToMonth"
+            type="month"
+            class="allow-when-closed w-full h-11 rounded-lg border border-gray-300 px-3 bg-white shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+        >
+    </div>
+
+    <!-- Total Material Sort -->
+    <div class="relative w-[235px]">
+        <label class="block text-xs font-semibold text-gray-600 mb-1">
+            Sort by Total Material
+        </label>
+
+        <select
+            id="materialValueSort"
+            class="allow-when-closed w-full h-11 rounded-lg border border-gray-300 px-3 bg-white shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+        >
+            <option value="">Default Order</option>
+            <option value="low-high">Low to High</option>
+            <option value="high-low">High to Low</option>
         </select>
     </div>
 

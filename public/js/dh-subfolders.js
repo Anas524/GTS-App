@@ -98,6 +98,136 @@ $(function () {
         return;
     }
 
+    const $moveModal = $('#dh-sub-move-modal');
+    const $moveTarget = $('#dh-sub-move-target');
+    const $moveTargetHidden = $('#dh-sub-move-target-hidden');
+    const $moveName = $('#dh-sub-move-name');
+    const $moveConfirm = $('#dh-sub-move-confirm');
+    const $moveEmpty = $('#dh-sub-move-empty');
+    const $moveForm = $('#dh-sub-move-form');
+
+    let pendingMoveFolderId = null;
+
+    function getDescendantIds(folderId, folders) {
+
+        const descendants = new Set();
+
+        function collect(parentId) {
+
+            folders.forEach(function (folder) {
+
+                if (Number(folder.parent_id) === Number(parentId)) {
+
+                    if (!descendants.has(Number(folder.id))) {
+
+                        descendants.add(Number(folder.id));
+
+                        collect(folder.id);
+                    }
+                }
+            });
+        }
+
+        collect(folderId);
+
+        return descendants;
+    }
+
+    function populateMoveTargets(sourceId) {
+
+        const folders = Array.isArray(window.dhMoveFolderOptions)
+            ? window.dhMoveFolderOptions
+            : [];
+
+        const descendants = getDescendantIds(sourceId, folders);
+
+        $moveTarget.empty();
+
+        $moveTarget.append(
+            $('<option>', {
+                value: '',
+                text: 'Select destination subfolder'
+            })
+        );
+
+        let validCount = 0;
+
+        folders.forEach(function (folder) {
+
+            const id = Number(folder.id);
+
+            // Current folder
+            if (id === Number(sourceId)) {
+                return;
+            }
+
+            // Any child/nested descendant
+            if (descendants.has(id)) {
+                return;
+            }
+
+            // Root folders are already excluded by controller,
+            // but keep this client-side safety check.
+            if (!folder.parent_id) {
+                return;
+            }
+
+            $moveTarget.append(
+                $('<option>', {
+                    value: folder.id,
+                    text: folder.name
+                })
+            );
+
+            validCount++;
+        });
+
+        if (validCount === 0) {
+
+            $moveEmpty.removeClass('hidden');
+            $moveTarget.prop('disabled', true);
+            $moveConfirm.prop('disabled', true);
+
+        } else {
+
+            $moveEmpty.addClass('hidden');
+            $moveTarget.prop('disabled', false);
+            $moveConfirm.prop('disabled', true);
+        }
+    }
+
+    function openMoveModal($card) {
+
+        pendingMoveFolderId = Number($card.data('id'));
+
+        $moveName.text(
+            $card.data('name') || 'Subfolder'
+        );
+
+        populateMoveTargets(pendingMoveFolderId);
+
+        $moveModal
+            .removeClass('hidden')
+            .addClass('flex');
+    }
+
+    function closeMoveModal() {
+
+        pendingMoveFolderId = null;
+
+        $moveTarget.val('');
+        $moveTargetHidden.val('');
+
+        $moveTarget.prop('disabled', false);
+        $moveConfirm.prop('disabled', true);
+
+        $moveEmpty.addClass('hidden');
+
+        $moveModal
+            .removeClass('flex')
+            .addClass('hidden');
+    }
+
     const $subModal = $('#dh-subfolder-modal');
     const $openSub = $('#dh-open-subfolder');
     const $openEmpty = $('#dh-open-subfolder-empty');
@@ -348,6 +478,74 @@ $(function () {
         );
         closeAllMenus();
     });
+
+    $(document).on('click', '[data-sub-move-btn]', function (e) {
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        const $card = $(this).closest('.dh-sub-card');
+
+        closeAllMenus();
+
+        openMoveModal($card);
+    });
+
+    // Destination selection
+    $moveTarget.on('change', function () {
+
+        const value = $(this).val();
+
+        $moveConfirm.prop(
+            'disabled',
+            !value || !pendingMoveFolderId
+        );
+    });
+
+    $(document).on('click', '[data-dh-sub-move-close]', function (e) {
+
+        e.preventDefault();
+
+        closeMoveModal();
+    });
+
+    $moveModal.on('click', function (e) {
+
+        if (e.target === this) {
+            closeMoveModal();
+        }
+    });
+
+    $moveConfirm.on('click', function (e) {
+
+        e.preventDefault();
+
+        const targetId = $moveTarget.val();
+
+        if (!pendingMoveFolderId || !targetId) {
+            return;
+        }
+
+        $moveTargetHidden.val(targetId);
+
+        $moveForm.attr(
+            'action',
+            `/admin/document-hub/folders/${pendingMoveFolderId}/move`
+        );
+
+        closeMoveModal();
+
+        $moveForm.trigger('submit');
+    });
+
+    const moveUrlTemplate = $moveForm.data('move-url-template');
+
+    const moveUrl = moveUrlTemplate.replace(
+        '__FOLDER__',
+        pendingMoveFolderId
+    );
+
+    $moveForm.attr('action', moveUrl);
 
     $(document).on('click', '[data-dh-sub-rename-close]', function (e) {
         e.preventDefault();

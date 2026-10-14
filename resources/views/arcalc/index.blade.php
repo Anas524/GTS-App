@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>Amazon Revenue Calculator</title>
+    <title>Revenue Calculator</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="icon" href="{{ asset('images/Title-Logo.png') }}">
@@ -43,7 +43,7 @@
                 </a>
               @endauth
             <img src="{{ asset('images/arlogo.png') }}" class="h-16 md:h-20 absolute right-0 top-0" alt="logo">
-            <h1 class="text-3xl font-bold text-center">Amazon Revenue Calculator</h1>
+            <h1 class="text-3xl font-bold text-center">Revenue Calculator</h1>
         </div>
 
         <!-- CARD: Form -->

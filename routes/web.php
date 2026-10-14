@@ -399,6 +399,10 @@ Route::middleware(['auth', 'adminOrConsultant'])->prefix('admin')->group(functio
         ->name('dh.attachments.move')
         ->middleware('admin');
 
+    Route::patch('/document-hub/attachments/move-selected', [DocumentHubController::class, 'moveSelectedAttachments'])
+        ->name('dh.attachments.moveSelected')
+        ->middleware('admin');
+
     Route::post('/document-hub/attachments/{attachment}/share-link', [DocumentHubController::class, 'generateAttachmentShareLink'])
         ->name('dh.attachments.share')
         ->middleware('adminOrConsultant');
@@ -417,6 +421,10 @@ Route::middleware(['auth', 'adminOrConsultant'])->prefix('admin')->group(functio
         
     Route::patch('/document-hub/folders/{folder}/description', [DocumentHubController::class, 'updateFolderDescription'])
         ->name('dh.folders.description')
+        ->middleware('admin');
+
+    Route::patch('/document-hub/folders/{folder}/move', [DocumentHubController::class, 'moveSubfolder'])
+        ->name('dh.folders.move')
         ->middleware('admin');
 
     Route::patch('/document-hub/folders/{folder}/trash', [DocumentHubController::class, 'moveToTrash'])

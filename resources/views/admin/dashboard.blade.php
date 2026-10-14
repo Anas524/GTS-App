@@ -168,7 +168,7 @@ $isConsultant = $user && method_exists($user, 'isConsultant') && $user->isConsul
     {{-- Tools grid --}}
     <div class="dash-tools-grid">
 
-      {{-- Card: Amazon Revenue Calculator --}}
+      {{-- Card: Revenue Calculator --}}
       @if($user && method_exists($user, 'isAdmin') && $user->isAdmin())
       <article class="tool-card"
         data-tool-id="calculator"
@@ -182,7 +182,7 @@ $isConsultant = $user && method_exists($user, 'isConsultant') && $user->isConsul
           </div>
           <div class="tool-meta">
             <div class="tool-title">
-              Amazon Revenue Calculator
+              Revenue Calculator
               <span class="badge badge-updated">Updated</span>
             </div>
             <div class="tool-updated">

@@ -236,6 +236,7 @@ return $record->attachments ? $record->attachments->count() : 0;
 
                     <div class="dh-sub-card dh-glass group relative rounded-3xl p-4 transition-all cursor-pointer"
                         data-id="{{ $sub->id }}"
+                        data-parent-id="{{ $sub->parent_id }}"
                         data-name="{{ $sub->folder_name }}"
                         data-files="{{ $subFileCount }}"
                         data-subfolders="{{ $subChildCount }}"
@@ -293,6 +294,14 @@ return $record->attachments ? $record->attachments->count() : 0;
                                         data-sub-rename-btn>
                                         <i class="fa-regular fa-pen-to-square w-4 text-slate-400"></i>
                                         Rename
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[12px] font-medium text-slate-700 hover:bg-slate-50"
+                                        data-sub-move-btn>
+                                        <i class="fa-solid fa-arrow-right-arrow-left w-4 text-slate-400"></i>
+                                        Move
                                     </button>
 
                                     <button type="button"
@@ -616,6 +625,148 @@ return $record->attachments ? $record->attachments->count() : 0;
             </div>
         </div>
     </div>
+    
+    @if($isAdmin)
+    
+        <script>
+            window.dhMoveFolderOptions = @json(
+                $moveFolderOptions->map(function ($folder) {
+                    return [
+                        'id' => $folder->id,
+                        'name' => $folder->folder_name,
+                        'parent_id' => $folder->parent_id,
+                    ];
+                })->values()
+            );
+            </script>
+
+    @endif
+
+    @if($isAdmin)
+
+    <div
+        id="dh-sub-move-modal"
+        class="fixed inset-0 z-[100] hidden items-center justify-center bg-slate-950/50 px-4"
+    >
+        <div class="w-full max-w-lg rounded-3xl bg-white shadow-2xl border border-slate-200">
+
+            <div class="flex items-start justify-between px-6 py-5 border-b border-slate-100">
+
+                <div>
+                    <h2 class="text-base font-semibold text-slate-900">
+                        Move Subfolder
+                    </h2>
+
+                    <p class="mt-1 text-[11px] text-slate-500">
+                        Select another subfolder as the destination.
+                    </p>
+                </div>
+
+                <button
+                    type="button"
+                    class="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-400 hover:bg-slate-50"
+                    data-dh-sub-move-close
+                >
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+
+            </div>
+
+            <div class="px-6 py-5">
+
+                <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4">
+
+                    <p class="text-[10px] uppercase tracking-wide text-slate-400">
+                        Subfolder
+                    </p>
+
+                    <p
+                        id="dh-sub-move-name"
+                        class="mt-1 text-sm font-semibold text-slate-900 break-words"
+                    >
+                        —
+                    </p>
+
+                </div>
+
+                <div class="mt-5">
+
+                    <label
+                        for="dh-sub-move-target"
+                        class="block text-[11px] font-semibold text-slate-700 mb-2"
+                    >
+                        Move to
+                    </label>
+
+                    <select
+                        id="dh-sub-move-target"
+                        class="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-[12px] text-slate-700 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100"
+                    >
+                        <option value="">
+                            Select destination subfolder
+                        </option>
+                    </select>
+
+                    <p
+                        id="dh-sub-move-empty"
+                        class="hidden mt-2 text-[11px] text-amber-600"
+                    >
+                        No valid subfolder destination is available.
+                    </p>
+
+                </div>
+
+                <div class="mt-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
+
+                    <p class="text-[11px] leading-5 text-amber-700">
+                        The subfolder and all of its nested contents will move
+                        together. Existing files will not be moved or modified.
+                    </p>
+
+                </div>
+
+            </div>
+
+            <div class="flex items-center justify-end gap-2 px-6 py-4 border-t border-slate-100">
+
+                <button
+                    type="button"
+                    class="rounded-full px-4 py-2 border border-slate-300 text-slate-600 bg-white hover:bg-slate-50"
+                    data-dh-sub-move-close
+                >
+                    Cancel
+                </button>
+
+                <button
+                    type="button"
+                    id="dh-sub-move-confirm"
+                    class="rounded-full px-5 py-2 bg-sky-500 text-white font-semibold shadow-sm hover:bg-sky-600 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                    Move
+                </button>
+
+            </div>
+
+        </div>
+    </div>
+
+    <form
+        id="dh-sub-move-form"
+        method="POST"
+        data-move-url-template="{{ route('dh.folders.move', ['folder' => '__FOLDER__']) }}"
+        class="hidden"
+    >
+        @csrf
+        @method('PATCH')
+
+        <input
+            type="hidden"
+            name="target_folder_id"
+            id="dh-sub-move-target-hidden"
+        >
+    </form>
+
+    @endif
 
     {{-- Hidden forms --}}
     <form id="dh-delete-form" method="POST" class="hidden">

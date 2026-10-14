@@ -62,9 +62,9 @@ href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.m
 
 <body class="{{ request()->routeIs('amazon.services') ? 'amazon-only' : '' }}">
 
-  @include('partials.topbar')
+  {{-- @include('partials.topbar') --}}
 
-  @include('partials.header')
+  {{-- @include('partials.header') --}}
 
   @yield('content')
 

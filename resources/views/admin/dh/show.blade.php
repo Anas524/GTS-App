@@ -86,6 +86,13 @@
     .dh-zoom-img {
         will-change: transform;
     }
+
+    .dh-drive-file-card.dh-bulk-file-selected,
+    #dh-list-wrap tr.dh-bulk-file-selected {
+        border-color: #0ea5e9 !important;
+        background-color: #f0f9ff !important;
+        box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.18);
+    }
 </style>
 @endpush
 
@@ -899,6 +906,9 @@
                         @foreach($subfolders as $sub)
                         <div
                             data-folder-card
+                            data-folder-id="{{ $sub->id }}"
+                            data-folder-parent-id="{{ $sub->parent_id }}"
+                            data-folder-move-url="{{ route('dh.folders.move', $sub) }}"
                             data-folder-name="{{ strtolower($sub->folder_name) }}"
                             data-folder-title="{{ $sub->folder_name }}"
                             data-folder-url="{{ route('dh.show', $sub) }}"
@@ -945,6 +955,14 @@
 
                                         <div class="my-1 border-t border-slate-100"></div>
 
+                                        <button
+                                            type="button"
+                                            class="dh-file-menu-item"
+                                            data-folder-move-btn>
+                                            <i class="fa-solid fa-arrow-right-arrow-left w-4 text-slate-400"></i>
+                                            <span>Move</span>
+                                        </button>
+
                                         <button type="button" class="dh-file-menu-item danger" data-folder-trash>
                                             <i class="fa-regular fa-trash-can w-4"></i>
                                             <span>Move to trash</span>
@@ -972,6 +990,9 @@
                                 @foreach($subfolders as $sub)
                                 <tr class="border-t border-slate-100 hover:bg-slate-50/70 cursor-pointer"
                                     data-folder-row
+                                    data-folder-id="{{ $sub->id }}"
+                                    data-folder-parent-id="{{ $sub->parent_id }}"
+                                    data-folder-move-url="{{ route('dh.folders.move', $sub) }}"
                                     data-folder-name="{{ strtolower($sub->folder_name) }}"
                                     data-folder-title="{{ $sub->folder_name }}"
                                     data-folder-url="{{ route('dh.show', $sub) }}"
@@ -1037,6 +1058,14 @@
                                                 @if($isAdmin)
                                                 <div class="my-1 border-t border-slate-100"></div>
 
+                                                <button
+                                                    type="button"
+                                                    class="dh-file-menu-item"
+                                                    data-folder-move-btn>
+                                                    <i class="fa-solid fa-arrow-right-arrow-left w-4 text-slate-400"></i>
+                                                    <span>Move</span>
+                                                </button>
+
                                                 <button type="button" class="dh-file-menu-item danger" data-folder-trash>
                                                     <i class="fa-regular fa-trash-can w-4"></i>
                                                     <span>Move to trash</span>
@@ -1062,6 +1091,50 @@
 
                 @if($fileItems->count())
                 <div id="dh-files-box" class="dh-glass rounded-3xl p-4 md:p-5">
+                    @if($isAdmin && $fileItems->count())
+                    <div class="mb-4 flex justify-end">
+                        <button type="button"
+                            id="dh-toggle-file-selection"
+                            class="inline-flex h-11 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50">
+                            {{-- <i class="fa-regular fa-square-check"></i> --}}
+                            <span>Select files</span>
+                        </button>
+                    </div>
+                    @endif
+
+                    @if($isAdmin)
+                    <div id="dh-bulk-file-toolbar"
+                        class="mb-4 hidden flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-sky-50 p-4">
+
+                        <div class="text-sm font-semibold text-slate-800">
+                            <span id="dh-bulk-file-count">0</span> files selected
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button"
+                                id="dh-select-all-files"
+                                class="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700">
+                                Select all
+                            </button>
+
+                            <button type="button"
+                                id="dh-clear-selected-files"
+                                class="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700">
+                                Clear selection
+                            </button>
+
+                            <button type="button"
+                                id="dh-move-selected-files"
+                                data-bulk-move-url="{{ route('dh.attachments.moveSelected') }}"
+                                disabled
+                                class="rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">
+                                <i class="fa-solid fa-folder-open mr-1"></i>
+                                Move selected
+                            </button>
+                        </div>
+                    </div>
+                    @endif
+
                     {{-- GRID VIEW --}}
                     <div id="dh-grid-wrap" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                         @foreach($fileItems as $item)
@@ -1437,16 +1510,16 @@
                 <div id="dh-file-move-tree-wrap"
                     class="max-h-[420px] overflow-auto rounded-2xl border border-slate-200 bg-white p-3">
                     @php
-                    $folderTreeItems = collect($folderOptions ?? [])
-                    ->map(function ($opt) use ($folder) {
-                    return [
-                    'id' => $opt->id,
-                    'name' => $opt->folder_name,
-                    'parent_id' => $opt->parent_id ?? null,
-                    'is_current' => (int) $opt->id === (int) $folder->id,
-                    ];
-                    })
-                    ->values();
+                    $folderTreeItems = collect($moveFolderOptions ?? [])
+                        ->map(function ($opt) use ($folder) {
+                            return [
+                                'id' => $opt->id,
+                                'name' => $opt->folder_name,
+                                'parent_id' => $opt->parent_id ?? null,
+                                'is_current' => (int) $opt->id === (int) $folder->id,
+                            ];
+                        })
+                        ->values();
                     @endphp
 
                     <div id="dh-file-move-tree"
@@ -1959,6 +2032,137 @@
     </div>
 </div>
 
+{{-- Move Subfolder Modal --}}
+@if($isAdmin)
+<div id="dh-folder-move-modal"
+    class="fixed inset-0 z-[9999] hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm px-4 py-6">
+
+    <div class="w-full max-w-xl max-h-[90vh] overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl flex flex-col">
+
+        {{-- Header --}}
+        <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
+            <div>
+                <h2 class="text-base font-semibold text-slate-900">
+                    Move Subfolder
+                </h2>
+                <p class="mt-1 text-xs text-slate-500">
+                    Browse the folder tree and choose where to move this folder.
+                </p>
+            </div>
+
+            <button type="button"
+                data-dh-folder-move-close
+                class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-500 hover:bg-slate-50">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <form id="dh-folder-move-form"
+            method="POST"
+            action=""
+            class="flex min-h-0 flex-1 flex-col">
+
+            @csrf
+            @method('PATCH')
+
+            <input type="hidden"
+                name="target_folder_id"
+                id="dh-folder-move-target">
+
+            <div class="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+
+                {{-- Source folder --}}
+                <div class="mb-4 rounded-2xl border border-sky-100 bg-sky-50 p-3">
+                    <div class="flex items-center gap-3">
+                        <i class="fa-solid fa-folder-open text-lg text-sky-600"></i>
+                        <div class="min-w-0">
+                            <p class="text-[10px] font-semibold uppercase tracking-wide text-sky-700">
+                                Moving folder
+                            </p>
+                            <p id="dh-folder-move-source-name"
+                                class="mt-1 break-words text-sm font-semibold text-slate-900">
+                                Select a folder
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Search --}}
+                <label for="dh-folder-move-search"
+                    class="mb-2 block text-xs font-semibold text-slate-700">
+                    Find destination
+                </label>
+
+                <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400"></i>
+
+                    <input id="dh-folder-move-search"
+                        type="search"
+                        autocomplete="off"
+                        placeholder="Search folders by name..."
+                        class="w-full rounded-xl border border-slate-200 bg-white py-3 pl-9 pr-3 text-sm outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100">
+                </div>
+
+                {{-- Tree legend --}}
+                <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-slate-500">
+                    <span class="inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-folder text-sky-500"></i>
+                        Available destination
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-lock text-slate-400"></i>
+                        Not selectable
+                    </span>
+                </div>
+
+                {{-- Folder tree --}}
+                <div id="dh-folder-move-tree"
+                    class="mt-3 max-h-[40vh] overflow-auto rounded-2xl border border-slate-200 bg-white p-2">
+                </div>
+
+                <p id="dh-folder-move-empty"
+                    class="hidden py-5 text-center text-xs text-slate-500">
+                    No matching folders found.
+                </p>
+
+                {{-- Selected destination --}}
+                <div class="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
+                    <p class="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                        Selected destination
+                    </p>
+                    <p id="dh-folder-move-selected"
+                        class="mt-1 break-words text-sm font-semibold text-slate-800">
+                        No destination selected
+                    </p>
+                </div>
+
+                <p class="mt-3 text-[11px] leading-5 text-slate-500">
+                    The folder and its existing contents will stay together.
+                    You cannot move a folder into itself, its descendants,
+                    or its current parent.
+                </p>
+            </div>
+
+            {{-- Footer --}}
+            <div class="flex shrink-0 items-center justify-end gap-2 border-t border-slate-100 px-6 py-4">
+                <button type="button"
+                    data-dh-folder-move-close
+                    class="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm text-slate-600 hover:bg-slate-50">
+                    Cancel
+                </button>
+
+                <button type="submit"
+                    id="dh-folder-move-confirm"
+                    disabled
+                    class="rounded-full bg-sky-500 px-5 py-2 text-sm font-semibold text-white hover:bg-sky-600 disabled:cursor-not-allowed disabled:opacity-40">
+                    Move Subfolder
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+@endif
+
 {{-- hidden delete form --}}
 <form id="dh-delete-form" method="POST" class="hidden">
     @csrf
@@ -1969,5 +2173,24 @@
 @endsection
 
 @push('scripts')
-<script src="{{ asset('js/dh-show.js?v=3') }}"></script>
+
+@if($isAdmin)
+    @php
+        $dhMoveFolderOptions = $moveFolderOptions->map(function ($folder) {
+            return [
+                'id' => (string) $folder->id,
+                'name' => $folder->folder_name,
+                'parent_id' => $folder->parent_id === null
+                    ? null
+                    : (string) $folder->parent_id,
+            ];
+        })->values();
+    @endphp
+
+    <script>
+        window.dhMoveFolderOptions = @json($dhMoveFolderOptions);
+    </script>
+@endif
+
+<script src="{{ asset('js/dh-show.js?v=4') }}"></script>
 @endpush

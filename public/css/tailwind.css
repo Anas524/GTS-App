@@ -277,6 +277,21 @@ html.is-cycle-closed textarea:not(.allow-when-closed) {
   opacity: .55;
 }
 
+/* Filters remain usable even when the cycle is closed */
+html.is-cycle-closed
+#materialSearch.allow-when-closed,
+html.is-cycle-closed
+#supplierFilter.allow-when-closed,
+html.is-cycle-closed
+#materialFromMonth.allow-when-closed,
+html.is-cycle-closed
+#materialToMonth.allow-when-closed,
+html.is-cycle-closed
+#materialValueSort.allow-when-closed {
+    pointer-events: auto;
+    opacity: 1;
+}
+
 html.is-cycle-closed .action,
 html.is-cycle-closed .action-col {
   display: none !important;
@@ -712,7 +727,8 @@ html.is-cycle-closed table {
 /* matrial sheet filter style */
 /* Container */
 .select2-container {
-    width: 320px !important;
+    width: 100% !important;
+    max-width: 100%;
     font-family: 'Poppins', sans-serif;
 }
 
@@ -794,4 +810,189 @@ html.is-cycle-closed table {
 
 .select2-container--default .select2-selection--single .select2-selection__clear {
     margin-right: 8px;
+}
+
+
+/* Viewer file item */
+.mat-view-item {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    overflow: hidden;
+    background: #fff;
+    transition: background-color 0.2s, border-color 0.2s;
+}
+
+/* Clickable filename area */
+.mat-view-preview-btn {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+}
+
+/* Show complete filename */
+.mat-view-file-name {
+    display: block;
+    width: 100%;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #64748b;
+
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+/* Viewer delete button */
+.mat-view-delete-btn {
+    flex: 0 0 42px;
+    width: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-left: 1px solid #e2e8f0;
+    background: #fff;
+    color: #dc2626;
+
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.mat-view-delete-btn:hover {
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+
+/* =====================================================
+   MATERIAL ATTACHMENT FILE NUMBERS
+===================================================== */
+
+.mat-file-number {
+    flex: 0 0 20px;
+    width: 20px;
+    height: 20px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 50%;
+
+    color: #fff;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1;
+
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.15);
+}
+
+/* Invoice */
+.mat-file-number--invoice {
+    background: #2563eb;
+}
+
+/* Bank Receipt */
+.mat-file-number--receipt {
+    background: #16a34a;
+}
+
+/* Delivery Note */
+.mat-file-number--note {
+    background: #d97706;
+}
+
+
+/* =====================================================
+   VIEWER MODAL FILE ROW
+===================================================== */
+
+.mat-view-preview-btn {
+    flex: 1;
+    min-width: 0;
+
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    padding: 9px 10px;
+
+    text-align: left;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+}
+
+.mat-view-file-name {
+    flex: 1;
+    min-width: 0;
+
+    font-size: 12px;
+    line-height: 1.45;
+    color: #64748b;
+
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+
+/* =====================================================
+   UPLOAD MODAL FILE ROW
+===================================================== */
+
+.mat-upload-file-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    padding: 7px 8px;
+    margin-bottom: 5px;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+
+    background: #f8fafc;
+}
+
+.mat-upload-file-name {
+    flex: 1;
+    min-width: 0;
+
+    font-size: 12px;
+    line-height: 1.4;
+    color: #475569;
+
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.mat-upload-delete-btn {
+    flex: 0 0 30px;
+    width: 30px;
+    height: 30px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 7px;
+
+    color: #dc2626;
+    background: #fff;
+    border: 1px solid #fecaca;
+
+    transition: 0.2s;
+}
+
+.mat-upload-delete-btn:hover {
+    color: #fff;
+    background: #dc2626;
+    border-color: #dc2626;
 }

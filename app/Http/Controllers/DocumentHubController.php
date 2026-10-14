@@ -9,6 +9,7 @@ use App\Models\DhRecordAttachment;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use ZipArchive;
+use Illuminate\Support\Facades\DB;
 
 class DocumentHubController extends Controller
 {
@@ -106,6 +107,15 @@ class DocumentHubController extends Controller
             ->orderBy('folder_name')
             ->get(['id', 'folder_name', 'parent_id']);
 
+        $moveFolderOptions = DhFolder::query()
+            ->where('is_trashed', false)
+            ->orderBy('folder_name')
+            ->get([
+                'id',
+                'folder_name',
+                'parent_id',
+            ]);
+
         $breadcrumbs = collect();
         $current = $folder;
 
@@ -124,6 +134,7 @@ class DocumentHubController extends Controller
             'subfolders',
             'records',
             'folderOptions',
+            'moveFolderOptions',
             'breadcrumbs'
         ));
     }
@@ -224,12 +235,21 @@ class DocumentHubController extends Controller
             ->values()
             ->all();
 
+        $moveFolderOptions = DhFolder::query()
+            ->where('is_trashed', false)
+            ->orderBy('folder_name')
+            ->get([
+                'id',
+                'folder_name',
+                'parent_id',
+            ]);
+
         session([
             'dh_trash_back_url' => route('dh.subfolders.index', $folder),
             'dh_trash_back_label' => 'Back to Subfolders: ' . $folder->folder_name,
         ]);
 
-        return view('admin.dh.subfolders', compact('folder', 'subfolders', 'existingSubNames'));
+        return view('admin.dh.subfolders', compact('folder', 'subfolders', 'existingSubNames', 'moveFolderOptions'));
     }
 
     public function destroyRecord(DhRecord $record)
@@ -290,43 +310,43 @@ class DocumentHubController extends Controller
     public function downloadAll(DhFolder $folder)
     {
         $zip = new \ZipArchive();
-    
+
         $safeName = \Illuminate\Support\Str::slug($folder->folder_name ?: 'folder');
         $zipName = $safeName . '-' . now()->format('Ymd-His') . '.zip';
-    
+
         $tempDir = storage_path('app/temp');
         if (!is_dir($tempDir)) {
             mkdir($tempDir, 0755, true);
         }
-    
+
         $zipPath = $tempDir . '/' . $zipName;
-    
+
         if ($zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
             abort(500, 'Could not create ZIP file.');
         }
-    
+
         $addedAny = $this->addFolderToZip($zip, $folder, $safeName);
-    
+
         $zip->close();
-    
+
         if (!$addedAny) {
             if (file_exists($zipPath)) {
                 @unlink($zipPath);
             }
-    
+
             return back()->with('status', 'No files to download in this folder.');
         }
-    
+
         return response()->download($zipPath, $zipName)->deleteFileAfterSend(true);
     }
-    
+
     /**
      * Recursively add a folder and all nested subfolders/files into the zip.
      */
     protected function addFolderToZip(\ZipArchive $zip, \App\Models\DhFolder $folder, string $basePath = ''): bool
     {
         $addedAny = false;
-    
+
         $folder->load([
             'records.attachments' => function ($q) {
                 $q->where('is_trashed', false)->orderBy('id');
@@ -335,51 +355,51 @@ class DocumentHubController extends Controller
                 $q->where('is_trashed', false)->orderBy('created_at', 'desc');
             },
         ]);
-    
+
         $currentFolderPath = trim($basePath, '/');
-    
+
         if ($currentFolderPath !== '') {
             $zip->addEmptyDir($currentFolderPath);
         }
-    
+
         foreach ($folder->records as $record) {
             foreach (($record->attachments ?? collect()) as $att) {
                 if (!$att->file_path) {
                     continue;
                 }
-    
+
                 $fullPath = \Illuminate\Support\Facades\Storage::disk('public')->path($att->file_path);
-    
+
                 if (!file_exists($fullPath)) {
                     continue;
                 }
-    
+
                 $originalName = $att->original_name ?: basename($fullPath);
                 $nameInZip = $currentFolderPath !== ''
                     ? $currentFolderPath . '/' . $originalName
                     : $originalName;
-    
+
                 $nameInZip = $this->getUniqueZipPath($zip, $nameInZip);
-    
+
                 $zip->addFile($fullPath, $nameInZip);
                 $addedAny = true;
             }
         }
-    
+
         foreach ($folder->children as $childFolder) {
             $childSafeName = \Illuminate\Support\Str::slug($childFolder->folder_name ?: ('folder-' . $childFolder->id));
             $childPath = $currentFolderPath !== ''
                 ? $currentFolderPath . '/' . $childSafeName
                 : $childSafeName;
-    
+
             if ($this->addFolderToZip($zip, $childFolder, $childPath)) {
                 $addedAny = true;
             }
         }
-    
+
         return $addedAny;
     }
-    
+
     /**
      * Ensure duplicate file names inside the same zip path become unique.
      */
@@ -387,19 +407,19 @@ class DocumentHubController extends Controller
     {
         $dir = pathinfo($path, PATHINFO_DIRNAME);
         $dir = $dir === '.' ? '' : $dir;
-    
+
         $filename = pathinfo($path, PATHINFO_FILENAME);
         $extension = pathinfo($path, PATHINFO_EXTENSION);
-    
+
         $candidate = $path;
         $n = 1;
-    
+
         while ($zip->locateName($candidate) !== false) {
             $suffix = ' (' . $n++ . ')';
             $newName = $filename . $suffix . ($extension ? '.' . $extension : '');
             $candidate = $dir !== '' ? $dir . '/' . $newName : $newName;
         }
-    
+
         return $candidate;
     }
 
@@ -524,7 +544,7 @@ class DocumentHubController extends Controller
 
         return back()->with('status', 'Folder renamed.');
     }
-    
+
     public function updateFolderDescription(Request $request, DhFolder $folder)
     {
         $user = $request->user();
@@ -727,10 +747,16 @@ class DocumentHubController extends Controller
 
         $targetFolder = DhFolder::findOrFail($data['target_folder_id']);
 
+        $sourceRecord = DhRecord::findOrFail($attachment->record_id);
+
+        if ((int) $sourceRecord->folder_id === (int) $targetFolder->id) {
+            return back()->with('status', 'File is already in this folder.');
+        }
+
         $targetRecord = DhRecord::create([
             'folder_id' => $targetFolder->id,
-            'doc_date' => now()->toDateString(),
-            'description' => 'Moved file',
+            'doc_date' => $sourceRecord->doc_date,
+            'description' => $sourceRecord->description,
         ]);
 
         $attachment->update([
@@ -738,6 +764,76 @@ class DocumentHubController extends Controller
         ]);
 
         return back()->with('status', 'File moved successfully.');
+    }
+
+    /** Move multiple attachments into one destination folder. */
+    public function moveSelectedAttachments(Request $request)
+    {
+        $user = $request->user();
+
+        if (!$user || !$user->isAdmin()) {
+            abort(403);
+        }
+
+        $data = $request->validate([
+            'target_folder_id' => [
+                'required',
+                'integer',
+                'exists:dh_folders,id',
+            ],
+            'attachment_ids' => [
+                'required',
+                'array',
+                'min:1',
+                'max:500',
+            ],
+            'attachment_ids.*' => [
+                'required',
+                'integer',
+                'distinct',
+            ],
+        ]);
+
+        $targetFolder = DhFolder::query()
+            ->where('is_trashed', false)
+            ->findOrFail($data['target_folder_id']);
+
+        $ids = array_values(array_unique(
+            array_map('intval', $data['attachment_ids'])
+        ));
+
+        $attachments = DhRecordAttachment::query()
+            ->whereIn('id', $ids)
+            ->where('is_trashed', false)
+            ->get();
+
+        if ($attachments->count() !== count($ids)) {
+            return back()->withErrors([
+                'attachment_ids' =>
+                    'One or more selected files no longer exist or are in the trash. Refresh the page and try again.',
+            ]);
+        }
+
+        DB::transaction(function () use ($attachments, $targetFolder) {
+            foreach ($attachments as $attachment) {
+                $sourceRecord = DhRecord::findOrFail($attachment->record_id);
+
+                $targetRecord = DhRecord::create([
+                    'folder_id' => $targetFolder->id,
+                    'doc_date' => $sourceRecord->doc_date,
+                    'description' => $sourceRecord->description,
+                ]);
+
+                $attachment->update([
+                    'record_id' => $targetRecord->id,
+                ]);
+            }
+        });
+
+        return back()->with(
+            'status',
+            count($ids) . ' files moved successfully.'
+        );
     }
 
     public function generateAttachmentShareLink(Request $request, DhRecordAttachment $attachment)
@@ -939,5 +1035,68 @@ class DocumentHubController extends Controller
         }
 
         return back()->with('status', 'Selected trash items permanently deleted.');
+    }
+
+    public function moveSubfolder(Request $request, DhFolder $folder)
+    {
+        $user = $request->user();
+
+        if (!$user || !$user->isAdmin()) {
+            abort(403);
+        }
+
+        // Root folders cannot be moved.
+        if (is_null($folder->parent_id)) {
+            return back()->with('status', 'Root folders cannot be moved.');
+        }
+
+        if ($folder->is_trashed) {
+            return back()->with('status', 'A trashed folder cannot be moved.');
+        }
+
+        $data = $request->validate([
+            'target_folder_id' => [
+                'required',
+                'integer',
+                'exists:dh_folders,id',
+            ],
+        ]);
+
+        $targetFolder = DhFolder::where('is_trashed', false)
+            ->findOrFail($data['target_folder_id']);
+
+        // Cannot move a folder into itself.
+        if ($targetFolder->id === $folder->id) {
+            return back()->with('status', 'A folder cannot be moved into itself.');
+        }
+
+        /*
+     * Make sure the destination is not inside the folder
+     * that we are moving.
+     */
+        $current = $targetFolder;
+
+        while ($current) {
+
+            if ($current->id === $folder->id) {
+                return back()->with(
+                    'status',
+                    'A folder cannot be moved into one of its own descendants.'
+                );
+            }
+
+            $current = $current->parent;
+        }
+
+        DB::transaction(function () use ($folder, $targetFolder) {
+            $folder->update([
+                'parent_id' => $targetFolder->id,
+            ]);
+        });
+
+        return back()->with(
+            'status',
+            'Subfolder moved successfully.'
+        );
     }
 }
