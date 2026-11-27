@@ -6,10 +6,12 @@ use App\Models\DhFolder;
 use App\Models\DhRecord;
 use Illuminate\Http\Request;
 use App\Models\DhRecordAttachment;
+use App\Models\DhStarredItem;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use ZipArchive;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 
 class DocumentHubController extends Controller
 {
@@ -50,7 +52,13 @@ class DocumentHubController extends Controller
             'dh_trash_back_label' => 'Back to Document Hub',
         ]);
 
-        return view('admin.dh.index', compact('folders', 'existingNames'));
+        $starredFolderIds = DhStarredItem::where('user_id', Auth::id())
+            ->where('item_type', 'folder')
+            ->pluck('item_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        return view('admin.dh.index', compact('folders', 'existingNames', 'starredFolderIds'));
     }
 
     // Create folder or subfolder (index + show modals)
@@ -116,6 +124,20 @@ class DocumentHubController extends Controller
                 'parent_id',
             ]);
 
+        // Get the current user's starred folder IDs
+        $starredFolderIds = DhStarredItem::where('user_id', Auth::id())
+            ->where('item_type', 'folder')
+            ->pluck('item_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        // Get the current user's starred file attachment IDs
+        $starredAttachmentIds = DhStarredItem::where('user_id', Auth::id())
+            ->where('item_type', 'file')
+            ->pluck('item_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
         $breadcrumbs = collect();
         $current = $folder;
 
@@ -135,7 +157,9 @@ class DocumentHubController extends Controller
             'records',
             'folderOptions',
             'moveFolderOptions',
-            'breadcrumbs'
+            'breadcrumbs',
+            'starredFolderIds',
+            'starredAttachmentIds'
         ));
     }
 
@@ -737,33 +761,69 @@ class DocumentHubController extends Controller
     public function moveAttachment(Request $request, DhRecordAttachment $attachment)
     {
         $user = $request->user();
+
         if (!$user || !$user->isAdmin()) {
             abort(403);
         }
 
         $data = $request->validate([
-            'target_folder_id' => ['required', 'exists:dh_folders,id'],
+            'target_folder_id' => [
+                'required',
+                'integer',
+                'exists:dh_folders,id',
+            ],
         ]);
 
-        $targetFolder = DhFolder::findOrFail($data['target_folder_id']);
+        $targetFolder = DhFolder::query()
+            ->where('is_trashed', false)
+            ->findOrFail($data['target_folder_id']);
 
-        $sourceRecord = DhRecord::findOrFail($attachment->record_id);
+        return DB::transaction(function () use ($attachment, $targetFolder) {
 
-        if ((int) $sourceRecord->folder_id === (int) $targetFolder->id) {
-            return back()->with('status', 'File is already in this folder.');
-        }
+            // Lock and refresh the attachment to avoid processing
+            // repeated move requests against stale data.
+            $lockedAttachment = DhRecordAttachment::query()
+                ->whereKey($attachment->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $targetRecord = DhRecord::create([
-            'folder_id' => $targetFolder->id,
-            'doc_date' => $sourceRecord->doc_date,
-            'description' => $sourceRecord->description,
-        ]);
+            if ($lockedAttachment->is_trashed) {
+                return back()->with(
+                    'status',
+                    'Cannot move a file in trash.'
+                );
+            }
 
-        $attachment->update([
-            'record_id' => $targetRecord->id,
-        ]);
+            // Get the attachment's latest source record.
+            $sourceRecord = DhRecord::query()
+                ->lockForUpdate()
+                ->findOrFail($lockedAttachment->record_id);
 
-        return back()->with('status', 'File moved successfully.');
+            // Do not create a new record if the file is already
+            // in the requested destination folder.
+            if ((int) $sourceRecord->folder_id === (int) $targetFolder->id) {
+                return redirect()
+                    ->route('dh.show', $targetFolder)
+                    ->with('status', 'The file is already in this folder.');
+            }
+
+            // Create a destination record while preserving the
+            // existing record's date and description.
+            $targetRecord = DhRecord::create([
+                'folder_id' => $targetFolder->id,
+                'doc_date' => $sourceRecord->doc_date,
+                'description' => $sourceRecord->description,
+            ]);
+
+            // Move the existing attachment; do not copy the file.
+            $lockedAttachment->update([
+                'record_id' => $targetRecord->id,
+            ]);
+
+            return redirect()
+                ->route('dh.show', $targetFolder)
+                ->with('status', 'File moved successfully.');
+        });
     }
 
     /** Move multiple attachments into one destination folder. */
@@ -810,7 +870,7 @@ class DocumentHubController extends Controller
         if ($attachments->count() !== count($ids)) {
             return back()->withErrors([
                 'attachment_ids' =>
-                    'One or more selected files no longer exist or are in the trash. Refresh the page and try again.',
+                'One or more selected files no longer exist or are in the trash. Refresh the page and try again.',
             ]);
         }
 
@@ -1098,5 +1158,349 @@ class DocumentHubController extends Controller
             'status',
             'Subfolder moved successfully.'
         );
+    }
+
+    /**
+     * Add or remove a folder/file from the current user's Starred list.
+     */
+    public function toggleStarred(Request $request)
+    {
+        $data = $request->validate([
+            'item_type' => ['required', 'in:folder,file'],
+            'item_id'   => ['required', 'integer', 'min:1'],
+        ]);
+
+        $userId = Auth::id();
+        $type = $data['item_type'];
+        $itemId = (int) $data['item_id'];
+
+        // Confirm the item exists and is not in Trash.
+        if ($type === 'folder') {
+            $exists = DhFolder::where('id', $itemId)
+                ->where('is_trashed', false)
+                ->exists();
+
+            $item = DhFolder::find($itemId);
+            $itemName = $item ? $item->folder_name : 'Folder';
+        } else {
+            $attachment = DhRecordAttachment::where('id', $itemId)
+                ->where('is_trashed', false)
+                ->first();
+
+            $exists = (bool) $attachment;
+            $itemName = $attachment
+                ? ($attachment->original_name ?: 'File')
+                : 'File';
+        }
+
+        if (!$exists) {
+            return response()->json([
+                'message' => 'This item is unavailable or has been moved to Trash.',
+            ], 404);
+        }
+
+        $star = DhStarredItem::where('user_id', $userId)
+            ->where('item_type', $type)
+            ->where('item_id', $itemId)
+            ->first();
+
+        if ($star) {
+            $star->delete();
+
+            return response()->json([
+                'starred' => false,
+                'item_name' => $itemName,
+                'message' => $itemName . ' removed from Starred',
+            ]);
+        }
+
+        DhStarredItem::create([
+            'user_id' => $userId,
+            'item_type' => $type,
+            'item_id' => $itemId,
+        ]);
+
+        return response()->json([
+            'starred' => true,
+            'item_name' => $itemName,
+            'message' => $itemName . ' added to Starred',
+        ]);
+    }
+
+    /**
+     * Display the current user's Starred items.
+     */
+    public function starredIndex()
+    {
+        $stars = DhStarredItem::where('user_id', Auth::id())
+            ->latest()
+            ->get();
+
+        $starredFolders = collect();
+        $starredFiles = collect();
+
+        foreach ($stars as $star) {
+            if ($star->item_type === 'folder') {
+                $folder = DhFolder::where('id', $star->item_id)
+                    ->where('is_trashed', false)
+                    ->first();
+
+                if ($folder) {
+                    $folder->starred_at = $star->created_at;
+                    $starredFolders->push($folder);
+                }
+            } elseif ($star->item_type === 'file') {
+                $file = DhRecordAttachment::with('record.folder')
+                    ->where('id', $star->item_id)
+                    ->where('is_trashed', false)
+                    ->first();
+
+                if ($file && $file->record) {
+                    $file->starred_at = $star->created_at;
+                    $starredFiles->push($file);
+                }
+            }
+        }
+
+        return view('admin.dh.starred', compact(
+            'starredFolders',
+            'starredFiles'
+        ));
+    }
+    
+    public function removeAllStarred(Request $request)
+    {
+        $user = $request->user();
+
+        abort_unless($user, 401);
+
+        // Remove only this user's Starred shortcuts.
+        // Original folders and files are not deleted.
+        $removedCount = DhStarredItem::where('user_id', $user->id)->delete();
+
+        return redirect()
+            ->route('dh.starred.index')
+            ->with(
+                'status',
+                $removedCount > 0
+                    ? 'All starred items have been removed.'
+                    : 'You have no starred items to remove.'
+            );
+    }
+
+    public function downloadAllStarred(Request $request)
+    {
+        $user = $request->user();
+
+        abort_unless($user, 401);
+
+        $starredItems = DhStarredItem::where('user_id', $user->id)
+            ->whereIn('item_type', ['folder', 'file'])
+            ->get(['item_type', 'item_id']);
+
+        if ($starredItems->isEmpty()) {
+            return redirect()
+                ->route('dh.starred.index')
+                ->with('status', 'There are no starred items to download.');
+        }
+
+        $folderIds = $starredItems
+            ->where('item_type', 'folder')
+            ->pluck('item_id')
+            ->unique()
+            ->values();
+
+        // File starred item IDs refer to DhRecordAttachment IDs.
+        $attachmentIds = $starredItems
+            ->where('item_type', 'file')
+            ->pluck('item_id')
+            ->unique()
+            ->values();
+
+        $zipName = 'starred-files-' . now()->format('Ymd-His') . '.zip';
+
+        $tempDir = storage_path('app/temp');
+
+        if (!is_dir($tempDir) &&
+            !mkdir($tempDir, 0755, true) &&
+            !is_dir($tempDir)) {
+            abort(500, 'Could not create temporary download directory.');
+        }
+
+        $zipPath = $tempDir . DIRECTORY_SEPARATOR . $zipName;
+
+        $zip = new \ZipArchive();
+
+        if ($zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
+            abort(500, 'Could not create ZIP file.');
+        }
+
+        $addedAny = false;
+
+        // Track attachment IDs to prevent including the same file twice.
+        $addedAttachmentIds = [];
+
+        // Create unique file paths inside the ZIP if filenames collide.
+        $uniqueZipPath = function (string $path) use ($zip): string {
+            $path = str_replace('\\', '/', $path);
+            $directory = trim(dirname($path), '. /');
+            $filename = basename($path);
+            $extension = pathinfo($filename, PATHINFO_EXTENSION);
+            $baseName = pathinfo($filename, PATHINFO_FILENAME);
+
+            $candidate = $path;
+            $counter = 1;
+
+            while ($zip->locateName($candidate) !== false) {
+                $newName = $baseName . ' (' . $counter++ . ')'
+                    . ($extension !== '' ? '.' . $extension : '');
+
+                $candidate = $directory !== ''
+                    ? $directory . '/' . $newName
+                    : $newName;
+            }
+
+            return $candidate;
+        };
+
+        // Add one attachment to the ZIP, preserving its folder path.
+        $addAttachment = function (
+            DhRecordAttachment $attachment,
+            string $zipDirectory
+        ) use (
+            $zip,
+            &$addedAny,
+            &$addedAttachmentIds,
+            $uniqueZipPath
+        ): void {
+            if (
+                $attachment->is_trashed ||
+                !$attachment->file_path ||
+                isset($addedAttachmentIds[$attachment->id])
+            ) {
+                return;
+            }
+
+            $fullPath = Storage::disk('public')->path($attachment->file_path);
+
+            if (!is_file($fullPath)) {
+                return;
+            }
+
+            $originalName = $attachment->original_name ?: basename($fullPath);
+
+            // Prevent directory names in the uploaded filename.
+            $originalName = basename(str_replace('\\', '/', $originalName));
+
+            $zipEntry = trim($zipDirectory, '/') . '/' . $originalName;
+            $zipEntry = $uniqueZipPath($zipEntry);
+
+            if ($zip->addFile($fullPath, $zipEntry)) {
+                $addedAttachmentIds[$attachment->id] = true;
+                $addedAny = true;
+            }
+        };
+
+        // Add files from a starred folder and every nested subfolder.
+        $addFolder = null;
+
+        $addFolder = function (
+            DhFolder $folder,
+            string $zipDirectory
+        ) use (
+            &$addFolder,
+            $addAttachment,
+            $zip
+        ): void {
+            if ($folder->is_trashed) {
+                return;
+            }
+
+            $folder->load([
+                'records.attachments' => function ($query) {
+                    $query->where('is_trashed', false)->orderBy('id');
+                },
+                'children' => function ($query) {
+                    $query->where('is_trashed', false)
+                        ->orderBy('folder_name');
+                },
+            ]);
+
+            $zip->addEmptyDir($zipDirectory);
+
+            foreach ($folder->records as $record) {
+                foreach ($record->attachments as $attachment) {
+                    $addAttachment($attachment, $zipDirectory);
+                }
+            }
+
+            foreach ($folder->children as $childFolder) {
+                $childName = Str::slug(
+                    $childFolder->folder_name ?: ('folder-' . $childFolder->id)
+                );
+
+                // Include the ID so identically named folders stay separate.
+                $childPath = $zipDirectory . '/'
+                    . $childName . '-' . $childFolder->id;
+
+                $addFolder($childFolder, $childPath);
+            }
+        };
+
+        try {
+            // First include files starred directly.
+            $directAttachments = DhRecordAttachment::query()
+                ->whereIn('id', $attachmentIds)
+                ->where('is_trashed', false)
+                ->orderBy('id')
+                ->get();
+
+            foreach ($directAttachments as $attachment) {
+                $addAttachment($attachment, 'Starred Files');
+            }
+
+            // Then include all files inside each starred folder.
+            $starredFolders = DhFolder::query()
+                ->whereIn('id', $folderIds)
+                ->where('is_trashed', false)
+                ->orderBy('folder_name')
+                ->get();
+
+            foreach ($starredFolders as $folder) {
+                $folderName = Str::slug(
+                    $folder->folder_name ?: ('folder-' . $folder->id)
+                );
+
+                $zipFolderPath = $folderName . '-' . $folder->id;
+
+                $addFolder($folder, $zipFolderPath);
+            }
+
+            $zip->close();
+
+            if (!$addedAny) {
+                @unlink($zipPath);
+
+                return redirect()
+                    ->route('dh.starred.index')
+                    ->with('status', 'No available files were found to download.');
+            }
+
+            return response()
+                ->download($zipPath, $zipName)
+                ->deleteFileAfterSend(true);
+        } catch (\Throwable $exception) {
+            if ($zip->status === \ZipArchive::ER_OK) {
+                $zip->close();
+            }
+
+            if (is_file($zipPath)) {
+                @unlink($zipPath);
+            }
+
+            report($exception);
+
+            abort(500, 'Could not prepare the Starred ZIP download.');
+        }
     }
 }

@@ -114,6 +114,7 @@ Route::middleware(['auth', 'admin', 'bump.investment'])
         
         // Materials
         Route::get('/gts-materials', [GtsMaterialController::class, 'index']);
+        Route::get('/gts-materials/export', [GtsMaterialController::class, 'export'])->name('gts.materials.export');
         Route::post('/gts-materials', [GtsMaterialController::class, 'store']);
         Route::put('/gts-materials/{id}', [GtsMaterialController::class, 'update']);
         Route::delete('/gts-materials/{id}', [GtsMaterialController::class, 'destroy']);
@@ -460,6 +461,18 @@ Route::middleware(['auth', 'adminOrConsultant'])->prefix('admin')->group(functio
     Route::delete('/document-hub/attachments/{attachment}', [DocumentHubController::class, 'deleteAttachment'])
         ->name('dh.attachments.delete');
 
+    Route::get('/document-hub/starred', [DocumentHubController::class, 'starredIndex'])
+        ->name('dh.starred.index');
+        
+    Route::post('/document-hub/starred/toggle', [DocumentHubController::class, 'toggleStarred'])
+    ->name('dh.starred.toggle');
+    
+    Route::post('/document-hub/starred/remove-all', [DocumentHubController::class, 'removeAllStarred'])
+    ->name('dh.starred.removeAll');
+    
+    Route::get('/document-hub/starred/download-all', [DocumentHubController::class, 'downloadAllStarred'])
+    ->name('dh.starred.downloadAll');
+    
     Route::get('/document-hub/{folder}/subfolders', [DocumentHubController::class, 'subfolderIndex'])
         ->name('dh.subfolders.index');
 

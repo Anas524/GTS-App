@@ -4,6 +4,155 @@ $(function () {
     var canUpload = rootEl && rootEl.dataset.canUpload === '1';
     var canManage = rootEl && rootEl.dataset.canManage === '1';
 
+    // ---------- Starred: folders and files ----------
+    let dhStarToastTimer = null;
+
+    function dhShowStarToast(message) {
+        let $toast = $('#dh-show-star-toast');
+
+        if (!$toast.length) {
+            $toast = $(`
+                <div id="dh-show-star-toast"
+                     class="fixed bottom-5 right-5 z-[10000] hidden
+                            w-[min(360px,calc(100vw-32px))]
+                            rounded-2xl border border-slate-200
+                            bg-white p-4 shadow-2xl">
+                    <div class="flex items-start gap-3">
+                        <div class="flex h-10 w-10 shrink-0 items-center
+                                    justify-center rounded-xl bg-amber-50
+                                    text-amber-500">
+                            <i class="fa-solid fa-star"></i>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm font-semibold text-slate-800">
+                                Starred updated
+                            </p>
+                            <p data-dh-star-toast-message
+                               class="mt-1 break-words text-xs text-slate-500"></p>
+                        </div>
+                        <button type="button"
+                                data-dh-star-toast-close
+                                class="flex h-9 w-9 shrink-0 items-center
+                                    justify-center rounded-full
+                                    border border-slate-200 bg-white
+                                    text-slate-500 transition
+                                    hover:bg-slate-100 hover:text-slate-800"
+                                aria-label="Close notification">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                </div>
+            `);
+
+            $('body').append($toast);
+        }
+
+        $toast.find('[data-dh-star-toast-message]').text(message);
+        $toast.removeClass('hidden');
+
+        clearTimeout(dhStarToastTimer);
+
+        dhStarToastTimer = setTimeout(function () {
+            $toast.addClass('hidden');
+        }, 3500);
+    }
+
+    $(document).on('click', '[data-dh-star-toast-close]', function (e) {
+        e.preventDefault();
+        $('#dh-show-star-toast').addClass('hidden');
+        clearTimeout(dhStarToastTimer);
+    });
+
+    $(document).on('click', '[data-dh-star-toggle]', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        const $btn = $(this);
+
+        if ($btn.data('starBusy')) return;
+
+        const root = document.getElementById('dh-show-root');
+        const toggleUrl = root && root.dataset.starToggleUrl;
+        const itemType = String($btn.attr('data-item-type') || '');
+        const itemId = String($btn.attr('data-item-id') || '');
+        const itemName = String($btn.attr('data-item-name') || 'Item');
+
+        if (!toggleUrl) {
+            alert('Starred URL not found. Please check show.blade.php.');
+            return;
+        }
+
+        if (!['folder', 'file'].includes(itemType) || !itemId) {
+            alert('Starred item information is missing.');
+            return;
+        }
+
+        $btn.data('starBusy', true).addClass('opacity-60');
+
+        $.ajax({
+            url: toggleUrl,
+            method: 'POST',
+            data: {
+                _token: $('meta[name="csrf-token"]').attr('content'),
+                item_type: itemType,
+                item_id: itemId
+            }
+        }).done(function (res) {
+            if (!res || typeof res.starred !== 'boolean') {
+                alert('The Starred status was not returned correctly.');
+                return;
+            }
+
+            const isStarred = res.starred;
+
+            // Update the clicked menu item.
+            $btn.attr('data-starred', isStarred ? '1' : '0');
+
+            $btn.find('i').first()
+                .removeClass('fa-regular fa-solid')
+                .addClass(isStarred ? 'fa-solid' : 'fa-regular');
+
+            $btn.find('span').first().text(
+                isStarred ? 'Remove from Starred' : 'Add to Starred'
+            );
+
+            // Keep duplicate representations in grid/list views in sync.
+            $('[data-dh-star-toggle]').filter(function () {
+                return String($(this).attr('data-item-type')) === itemType
+                    && String($(this).attr('data-item-id')) === itemId;
+            }).each(function () {
+                const $other = $(this);
+
+                $other.attr('data-starred', isStarred ? '1' : '0');
+
+                $other.find('i').first()
+                    .removeClass('fa-regular fa-solid')
+                    .addClass(isStarred ? 'fa-solid' : 'fa-regular');
+
+                $other.find('span').first().text(
+                    isStarred ? 'Remove from Starred' : 'Add to Starred'
+                );
+            });
+
+            const responseName = String(res.item_name || itemName);
+
+            dhShowStarToast(
+                responseName + (isStarred
+                    ? ' added to Starred'
+                    : ' removed from Starred')
+            );
+        }).fail(function (xhr) {
+            console.error('Starred update failed:', xhr.responseText || xhr);
+            alert(
+                xhr.responseJSON && xhr.responseJSON.message
+                    ? xhr.responseJSON.message
+                    : 'Failed to update Starred. Please try again.'
+            );
+        }).always(function () {
+            $btn.data('starBusy', false).removeClass('opacity-60');
+        });
+    });
+
     // ---------- Viewer modal (everyone) ----------
     var $viewerModal = $('#dh-viewer-modal');
     var $viewerTitle = $('#dh-viewer-title');
@@ -787,25 +936,136 @@ $(function () {
             });
         }
 
+        // ---------- Drag-and-drop move confirmation modal ----------
+
+        const $dragMoveConfirmModal = $('#dh-drag-move-confirm-modal');
+        const $dragMoveConfirmTitle = $('#dh-drag-move-confirm-title');
+        const $dragMoveConfirmDescription = $('#dh-drag-move-confirm-description');
+        const $dragMoveConfirmDestination = $('#dh-drag-move-confirm-destination');
+        const $dragMoveConfirmIcon = $('#dh-drag-move-confirm-icon');
+        const $dragMoveConfirmButton = $('#dh-drag-move-confirm-button');
+
+        let dhPendingDragMove = null;
+
+        function dhOpenDragMoveConfirm(options, onConfirm) {
+            dhPendingDragMove = onConfirm;
+
+            $dragMoveConfirmTitle.text(options.title || 'Confirm Move');
+            $dragMoveConfirmDescription.text(options.description || '');
+            $dragMoveConfirmDestination.text(options.destination || '—');
+
+            $dragMoveConfirmIcon.attr(
+                'class',
+                options.type === 'file'
+                    ? 'fa-solid fa-file text-xl'
+                    : 'fa-solid fa-folder-open text-xl'
+            );
+
+            $dragMoveConfirmModal.removeClass('hidden').addClass('flex');
+
+            setTimeout(function () {
+                $dragMoveConfirmButton.trigger('focus');
+            }, 30);
+        }
+
+        function dhCloseDragMoveConfirm() {
+            dhPendingDragMove = null;
+            $dragMoveConfirmModal.removeClass('flex').addClass('hidden');
+        }
+
+        $(document).on(
+            'click.dhDragMoveConfirm',
+            '[data-dh-drag-move-cancel]',
+            function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+
+                // Cancel only: never execute the pending move.
+                dhCloseDragMoveConfirm();
+            }
+        );
+
+        $dragMoveConfirmModal.on('click.dhDragMoveConfirm', function (e) {
+            if (e.target === this) {
+                dhCloseDragMoveConfirm();
+            }
+        });
+
+        $dragMoveConfirmButton.on('click', function (e) {
+            e.preventDefault();
+
+            if (typeof dhPendingDragMove !== 'function') {
+                dhCloseDragMoveConfirm();
+                return;
+            }
+
+            const action = dhPendingDragMove;
+
+            // Clear the pending action and close first to prevent double clicks.
+            dhCloseDragMoveConfirm();
+
+            action();
+        });
+
+        $(document).on('keydown.dhDragMoveConfirm', function (e) {
+            if (
+                e.key === 'Escape' &&
+                !$dragMoveConfirmModal.hasClass('hidden')
+            ) {
+                dhCloseDragMoveConfirm();
+            }
+        });
+
         // ==============================
         // GLOBAL DROP (FINAL STABLE)
         // ==============================
+        
         var $mainDropArea = $('#dh-main-drop-area');
 
-        if ($mainDropArea.length) {
+        // Identify a drag that originates from an existing Document Hub file.
+        // External files dragged from the computer will not have this marker.
+        function isDhExistingAttachmentDrag(e) {
+            const nativeEvent = e && e.originalEvent;
+            const dataTransfer = nativeEvent && nativeEvent.dataTransfer;
 
+            const types = dataTransfer && dataTransfer.types
+                ? Array.from(dataTransfer.types)
+                : [];
+
+            return (
+                types.includes('application/x-dh-attachment-id') ||
+                types.includes('application/x-dh-folder-id')
+            );
+        }
+
+        if ($mainDropArea.length) {
             let dragCounter = 0;
 
             $mainDropArea.on('dragenter', function (e) {
+                // Do not show the upload overlay for an existing Document Hub file.
+                if (isDhExistingAttachmentDrag(e)) {
+                    $(this).removeClass(
+                        'dh-drop-active ring-2 ring-sky-400 bg-sky-50'
+                    );
+                    return;
+                }
+
                 e.preventDefault();
                 e.stopPropagation();
 
                 dragCounter++;
 
-                $(this).addClass('dh-drop-active ring-2 ring-sky-400 bg-sky-50');
+                $(this).addClass(
+                    'dh-drop-active ring-2 ring-sky-400 bg-sky-50'
+                );
             });
 
             $mainDropArea.on('dragleave', function (e) {
+                // Internal file dragging must not affect the upload overlay.
+                if (isDhExistingAttachmentDrag(e)) {
+                    return;
+                }
+
                 e.preventDefault();
                 e.stopPropagation();
 
@@ -814,20 +1074,49 @@ $(function () {
                 if (dragCounter <= 0) {
                     dragCounter = 0;
 
-                    $(this).removeClass('dh-drop-active ring-2 ring-sky-400 bg-sky-50');
+                    $(this).removeClass(
+                        'dh-drop-active ring-2 ring-sky-400 bg-sky-50'
+                    );
                 }
             });
 
             $mainDropArea.on('drop', function (e) {
-                e.preventDefault();
-                e.stopPropagation();
+                const nativeEvent = e.originalEvent;
+                const dataTransfer = nativeEvent && nativeEvent.dataTransfer;
+                const isInternalMove = isDhExistingAttachmentDrag(e);
 
                 dragCounter = 0;
 
-                $(this).removeClass('dh-drop-active ring-2 ring-sky-400 bg-sky-50');
+                $(this).removeClass(
+                    'dh-drop-active ring-2 ring-sky-400 bg-sky-50'
+                );
 
-                const files = Array.from(e.originalEvent.dataTransfer.files || []);
-                if (!files.length) return;
+                e.preventDefault();
+
+                if (isInternalMove) {
+                    /*
+                    * IMPORTANT:
+                    * Do not stop propagation here.
+                    *
+                    * If the file was dropped on a folder card or row,
+                    * the Document Hub move handler must receive the event.
+                    *
+                    * If it was dropped on the blank file area, do nothing.
+                    * Never upload an existing Document Hub attachment.
+                    */
+                    return;
+                }
+
+                // Only external file drops should reach the upload function.
+                e.stopPropagation();
+
+                const files = dataTransfer && dataTransfer.files
+                    ? Array.from(dataTransfer.files)
+                    : [];
+
+                if (!files.length) {
+                    return;
+                }
 
                 uploadFilesDirect(files);
             });
@@ -868,8 +1157,6 @@ $(function () {
 
             return true;
         });
-
-
 
         $(document).on('keydown', function (e) {
             if (e.key === 'Escape') {
@@ -1451,6 +1738,233 @@ $(function () {
             }
         });
 
+        // ---------- Drag folders onto other folders to move ----------
+
+        let dhDraggedFolderForDrop = null;
+        let dhFolderDropSubmitting = false;
+
+        // Only admins can drag folders.
+        if (isAdmin) {
+            $('[data-folder-card], [data-folder-row]')
+                .attr('draggable', 'true');
+        }
+
+        $(document).on(
+            'dragstart.dhFolderDrop',
+            '[data-folder-card], [data-folder-row]',
+            function (e) {
+                if (!isAdmin) {
+                    e.preventDefault();
+                    return;
+                }
+
+                const $source = $(this);
+
+                const sourceId = String(
+                    $source.attr('data-folder-id') || ''
+                );
+
+                const parentId = String(
+                    $source.attr('data-folder-parent-id') || ''
+                );
+
+                const moveUrl = String(
+                    $source.attr('data-folder-move-url') || ''
+                );
+
+                // Root folders cannot be moved by the current controller.
+                if (!sourceId || !parentId || !moveUrl) {
+                    e.preventDefault();
+                    return;
+                }
+
+                dhBuildMoveTree();
+
+                const blockedIds = dhGetMoveDescendants(sourceId);
+
+                dhDraggedFolderForDrop = {
+                    id: sourceId,
+                    parentId: parentId,
+                    moveUrl: moveUrl,
+                    name: String(
+                        $source.attr('data-folder-title') ||
+                        $source.find('h4').first().text().trim() ||
+                        'this folder'
+                    ),
+                    blockedIds: blockedIds
+                };
+
+                dhFolderDropSubmitting = false;
+
+                const nativeEvent = e.originalEvent;
+
+                if (nativeEvent && nativeEvent.dataTransfer) {
+                    nativeEvent.dataTransfer.effectAllowed = 'move';
+
+                    nativeEvent.dataTransfer.setData(
+                        'application/x-dh-folder-id',
+                        sourceId
+                    );
+                }
+
+                $source.addClass('opacity-50');
+            }
+        );
+
+        $(document).on(
+            'dragend.dhFolderDrop',
+            '[data-folder-card], [data-folder-row]',
+            function () {
+                $(this).removeClass('opacity-50');
+
+                $(
+                    '[data-folder-card], [data-folder-row]'
+                ).removeClass('dh-folder-drop-target-active');
+
+                dhDraggedFolderForDrop = null;
+            }
+        );
+
+        // Highlight valid destination folders.
+        $(document).on(
+            'dragover.dhFolderDrop',
+            '[data-folder-card], [data-folder-row]',
+            function (e) {
+                if (!isAdmin || !dhDraggedFolderForDrop) {
+                    return;
+                }
+
+                e.preventDefault();
+
+                const targetId = String(
+                    $(this).attr('data-folder-id') || ''
+                );
+
+                const dragged = dhDraggedFolderForDrop;
+
+                if (
+                    !targetId ||
+                    targetId === dragged.id ||
+                    targetId === dragged.parentId ||
+                    dragged.blockedIds.has(targetId)
+                ) {
+                    $(this).removeClass(
+                        'dh-folder-drop-target-active'
+                    );
+                    return;
+                }
+
+                if (e.originalEvent && e.originalEvent.dataTransfer) {
+                    e.originalEvent.dataTransfer.dropEffect = 'move';
+                }
+
+                $(this).addClass('dh-folder-drop-target-active');
+            }
+        );
+
+        $(document).on(
+            'dragleave.dhFolderDrop',
+            '[data-folder-card], [data-folder-row]',
+            function (e) {
+                if (
+                    e.relatedTarget &&
+                    $.contains(this, e.relatedTarget)
+                ) {
+                    return;
+                }
+
+                $(this).removeClass('dh-folder-drop-target-active');
+            }
+        );
+
+        // Move the dragged folder into the dropped-on folder.
+        $(document).on(
+            'drop.dhFolderDrop',
+            '[data-folder-card], [data-folder-row]',
+            function (e) {
+                const dragged = dhDraggedFolderForDrop;
+
+                if (
+                    !isAdmin ||
+                    !dragged ||
+                    dhFolderDropSubmitting
+                ) {
+                    return;
+                }
+
+                e.preventDefault();
+                e.stopPropagation();
+
+                const $target = $(this);
+
+                const targetId = String(
+                    $target.attr('data-folder-id') || ''
+                );
+
+                const targetName = String(
+                    $target.attr('data-folder-title') ||
+                    $target.attr('data-folder-name') ||
+                    'this folder'
+                );
+
+                $target.removeClass('dh-folder-drop-target-active');
+
+                if (!targetId) {
+                    alert('Could not identify the destination folder.');
+                    return;
+                }
+
+                // Dropping a folder onto itself is a no-op.
+                if (targetId === dragged.id) {
+                    return;
+                }
+
+                // A folder cannot be moved into itself or its descendants.
+                if (dragged.blockedIds.has(targetId)) {
+                    alert(
+                        'You cannot move a folder into itself ' +
+                        'or one of its own subfolders.'
+                    );
+                    return;
+                }
+
+                // Do not submit when the destination is its current parent.
+                if (targetId === dragged.parentId) {
+                    return;
+                }
+
+                if (
+                    !$folderMoveForm.length ||
+                    !$folderMoveTarget.length
+                ) {
+                    alert('The folder move form was not found. Refresh the page.');
+                    return;
+                }
+
+                dhOpenDragMoveConfirm({
+                    type: 'folder',
+                    title: 'Move Folder?',
+                    description: 'Move folder "' + dragged.name + '" into "' +
+                        targetName + '"?',
+                    destination: targetName
+                }, function () {
+                    // Reuse the existing folder move form and validation.
+                    dhMoveSourceId = dragged.id;
+                    dhMoveSourceParentId = dragged.parentId;
+                    dhMoveUrl = dragged.moveUrl;
+                    dhMoveSelectedId = targetId;
+
+                    $folderMoveTarget.val(targetId);
+                    $folderMoveForm.attr('action', dragged.moveUrl);
+
+                    // Prevent another folder drop from submitting while pending.
+                    dhFolderDropSubmitting = true;
+
+                    $folderMoveForm[0].requestSubmit();
+                });
+            }
+        );
+
         $(document).on('click', '[data-file-trash]', function (e) {
             e.preventDefault();
             e.stopPropagation();
@@ -1674,11 +2188,9 @@ $(function () {
             pointerEvents: ''
         });
     }
-
+    
     function openListAnchorMenu($anchor, $menu) {
         if (!$anchor.length || !$menu.length) return;
-
-        restoreMenuHome($menu);
 
         const $cell = $anchor.closest('.dh-list-action-cell');
         const $row = $anchor.closest('tr');
@@ -1697,19 +2209,39 @@ $(function () {
             $box.addClass('dh-box-menu-open');
         }
 
+        // Move the list menu to body to prevent container clipping.
+        moveMenuToBody($menu, $anchor, $row);
+
         $menu.removeClass('hidden').css({
-            position: 'absolute',
-            top: 'calc(100% + 8px)',
-            right: '0',
-            left: 'auto',
+            position: 'fixed',
+            top: '0px',
+            left: '0px',
+            right: 'auto',
             bottom: 'auto',
+            visibility: 'hidden',
+            pointerEvents: 'none',
+            zIndex: 9999
+        });
+
+        // Use the actual three-dot button as the positioning anchor.
+        const $trigger = $anchor.find(
+            '[data-file-menu-toggle], [data-folder-menu-toggle]'
+        ).first();
+
+        if (!$trigger.length) {
+            closeFileMenus();
+            return;
+        }
+
+        positionFileMenu($trigger, $menu);
+
+        $menu.css({
             visibility: '',
-            pointerEvents: '',
-            zIndex: 260
+            pointerEvents: ''
         });
 
         activeFileMenu = $menu;
-        activeFileTrigger = $anchor;
+        activeFileTrigger = $trigger;
     }
 
     function getFolderContext(el) {
@@ -1834,12 +2366,16 @@ $(function () {
     });
 
     $(window).on('resize scroll', function () {
-        if (!activeFileMenu || !activeFileTrigger || !activeFileMenu.length || !activeFileTrigger.length) return;
-
-        if (activeFileTrigger.hasClass('dh-list-action-anchor')) {
+        if (
+            !activeFileMenu ||
+            !activeFileTrigger ||
+            !activeFileMenu.length ||
+            !activeFileTrigger.length
+        ) {
             return;
         }
 
+        // Reposition grid and list menus against their actual trigger.
         positionFileMenu(activeFileTrigger, activeFileMenu);
     });
 
@@ -2218,7 +2754,7 @@ $(function () {
             'class',
             dhFileSelectionMode
                 ? 'fa-solid fa-xmark'
-                : 'fa-regular fa-square-check'
+                : 'fa-solid fa-arrow-pointer'
         );
 
         $('[data-file-card], [data-file-row]').each(function () {
@@ -2643,4 +3179,190 @@ $(function () {
             closeFileInfoModal();
         }
     });
+
+    // ---------- Drag files onto subfolders to move ----------
+
+    let dhDraggedAttachment = null;
+    let dhFileMoveSubmitting = false;
+
+    // Make existing file cards and rows draggable.
+    if (isAdmin) {
+        $('[data-file-card], [data-file-row]').attr('draggable', 'true');
+    }
+
+    $(document).on(
+        'dragstart.dhFileMove',
+        '[data-file-card], [data-file-row]',
+        function (e) {
+            if (!isAdmin) {
+                e.preventDefault();
+                return;
+            }
+
+            const $file = $(this);
+            const attachmentId = String($file.attr('data-att-id') || '');
+            const moveUrl = String(
+                $file.attr('data-move-url') || ''
+            );
+
+            if (!attachmentId || !moveUrl) {
+                e.preventDefault();
+                return;
+            }
+
+            dhDraggedAttachment = {
+                id: attachmentId,
+                moveUrl: moveUrl,
+                sourceFolderId: String(
+                    $file.attr('data-file-folder-id') || ''
+                ),
+                name: String(
+                    $file.attr('data-file-title') ||
+                    $file.find('.dh-drive-file-name').text().trim() ||
+                    'this file'
+                )
+            };
+
+            const originalEvent = e.originalEvent;
+
+            if (originalEvent && originalEvent.dataTransfer) {
+                originalEvent.dataTransfer.effectAllowed = 'move';
+                originalEvent.dataTransfer.setData(
+                    'application/x-dh-attachment-id',
+                    attachmentId
+                );
+            }
+
+            $file.addClass('opacity-50');
+        }
+    );
+
+    $(document).on(
+        'dragend.dhFileMove',
+        '[data-file-card], [data-file-row]',
+        function () {
+            $(this).removeClass('opacity-50');
+            $('[data-folder-card], [data-folder-row]')
+                .removeClass('dh-drop-target-active');
+
+            dhDraggedAttachment = null;
+        }
+    );
+
+    // Highlight valid subfolder targets while dragging a file.
+    $(document).on(
+        'dragover.dhFileMove',
+        '[data-folder-card], [data-folder-row]',
+        function (e) {
+            if (!isAdmin || !dhDraggedAttachment) return;
+
+            e.preventDefault();
+
+            if (e.originalEvent && e.originalEvent.dataTransfer) {
+                e.originalEvent.dataTransfer.dropEffect = 'move';
+            }
+
+            $(this).addClass('dh-drop-target-active');
+        }
+    );
+
+    $(document).on(
+        'dragleave.dhFileMove',
+        '[data-folder-card], [data-folder-row]',
+        function (e) {
+            if (
+                e.relatedTarget &&
+                $.contains(this, e.relatedTarget)
+            ) {
+                return;
+            }
+
+            $(this).removeClass('dh-drop-target-active');
+        }
+    );
+
+    // Move the dragged file using the existing move form and endpoint.
+    $(document).on(
+        'drop.dhFileMove',
+        '[data-folder-card], [data-folder-row]',
+        function (e) {
+            if (!isAdmin || !dhDraggedAttachment) {
+                return;
+            }
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            // Declare the dragged file before using it.
+            const draggedFile = dhDraggedAttachment;
+            const $target = $(this);
+
+            const targetFolderId = String(
+                $target.attr('data-folder-id') || ''
+            );
+
+            const targetFolderName = String(
+                $target.attr('data-folder-title') ||
+                $target.attr('data-folder-name') ||
+                'this folder'
+            );
+
+            const sourceFolderId = String(
+                draggedFile.sourceFolderId || ''
+            );
+
+            $target.removeClass('dh-drop-target-active');
+
+            if (!targetFolderId) {
+                alert('Could not identify the destination folder.');
+                return;
+            }
+
+            if (!sourceFolderId) {
+                alert(
+                    'Could not identify the source folder. ' +
+                    'Refresh the page and try again.'
+                );
+                return;
+            }
+
+            // A drop into the same folder must not submit a move.
+            if (sourceFolderId === targetFolderId) {
+                return;
+            }
+
+            if (
+                !$fileMoveForm.length ||
+                !$fileMoveFolderId.length
+            ) {
+                alert('The file move form was not found. Refresh the page.');
+                return;
+            }
+
+            dhOpenDragMoveConfirm({
+                type: 'file',
+                title: 'Move File?',
+                description: 'Move "' + draggedFile.name + '" into "' +
+                    targetFolderName + '"?',
+                destination: targetFolderName
+            }, function () {
+                // Prepare the existing single-file move form.
+                pendingBulkFileMove = false;
+                pendingFileMoveUrl = draggedFile.moveUrl;
+                selectedMoveFolderId = targetFolderId;
+
+                $fileMoveForm.attr('action', pendingFileMoveUrl);
+                $fileMoveFolderId.val(targetFolderId);
+
+                // Ensure only this attachment is moved.
+                $fileMoveForm.find('[data-bulk-attachment-id]').remove();
+                $fileMoveForm.find('input[name="attachment_ids[]"]').remove();
+
+                closeFileMenus();
+                closeFileMoveModal({ preserveFormValue: true });
+
+                $fileMoveForm[0].requestSubmit();
+            });
+        }
+    );
 });

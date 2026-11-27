@@ -1,5 +1,9 @@
 @extends('layouts.gts_app')
 
+@push('head')
+    <link rel="stylesheet" href="{{ asset('css/dh-subfolders.css') }}?v=3">
+@endpush
+
 @section('content')
 @php
 $user = auth()->user();
@@ -22,75 +26,31 @@ return $record->attachments ? $record->attachments->count() : 0;
     data-existing-names='@json($existingSubNames)'
     data-is-admin="{{ $isAdmin ? 1 : 0 }}">
 
-    <style>
-        .dh-sub-shell {
-            display: grid;
-            grid-template-columns: 280px minmax(0, 1fr);
-            gap: 1.25rem;
-        }
-
-        .dh-glass {
-            background: rgba(255, 255, 255, 0.92);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(226, 232, 240, 0.9);
-            box-shadow: 0 10px 35px rgba(15, 23, 42, 0.06);
-        }
-
-        .dh-sub-sidebar-link.active,
-        .dh-sub-sidebar-link:hover {
-            background: linear-gradient(135deg, #0f172a, #1e293b);
-            color: #fff;
-            border-color: transparent;
-        }
-
-        .dh-sub-card.is-selected {
-            border-color: #38bdf8 !important;
-            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.12);
-            background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
-        }
-
-        .dh-sub-menu {
-            display: none;
-        }
-
-        .dh-sub-menu.is-open {
-            display: block;
-        }
-
-        .dh-sub-line {
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-
-        @media (max-width: 1024px) {
-            .dh-sub-shell {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        @media (max-width: 640px) {
-            .dh-sub-topbar {
-                flex-direction: column;
-                align-items: stretch;
-            }
-        }
-    </style>
-
     <div class="max-w-7xl mx-auto font-plus space-y-5">
         {{-- Breadcrumb --}}
-        <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-            <a href="{{ route('admin.dashboard') }}"
-                class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 shadow-sm hover:bg-slate-50">
-                <i class="fa-solid fa-arrow-left text-[10px]"></i>
-                <span>Back to dashboard</span>
+        <nav class="dh-sub-breadcrumb" aria-label="Breadcrumb">
+            <a href="{{ route('admin.dashboard') }}">
+                <i class="fa-solid fa-house" aria-hidden="true"></i>
+                <span>Dashboard</span>
             </a>
-            <span>/</span>
-            <a href="{{ route('dh.index') }}" class="font-semibold text-slate-600 hover:text-slate-900">Document Hub</a>
-            <span>/</span>
-            <span class="font-semibold text-slate-700">{{ $folder->folder_name }}</span>
-        </div>
+
+            <span class="dh-sub-breadcrumb-separator" aria-hidden="true">
+                <i class="fa-solid fa-chevron-right"></i>
+            </span>
+
+            <a href="{{ route('dh.index') }}">
+                <i class="fa-solid fa-folder-open" aria-hidden="true"></i>
+                <span>Document Hub</span>
+            </a>
+
+            <span class="dh-sub-breadcrumb-separator" aria-hidden="true">
+                <i class="fa-solid fa-chevron-right"></i>
+            </span>
+
+            <span class="dh-sub-breadcrumb-current" aria-current="page">
+                {{ $folder->folder_name }}
+            </span>
+        </nav>
 
         <div class="dh-sub-shell">
             {{-- Sidebar --}}
@@ -131,6 +91,17 @@ return $record->attachments ? $record->attachments->count() : 0;
                             </span>
                             <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600">{{ $totalFiles }}</span>
                         </div>
+
+                        <a href="{{ route('dh.starred.index') }}"
+                        class="dh-sub-sidebar-link flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-3 py-3 text-[12px] font-semibold text-slate-700 transition-all no-underline">
+                            <span class="inline-flex items-center gap-2">
+                                <i class="fa-regular fa-star text-[12px]"></i>
+                                Starred
+                            </span>
+                            <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600">
+                                View
+                            </span>
+                        </a>
 
                         @if($isAdmin)
                         <a href="{{ route('dh.trash.index') }}"
@@ -179,7 +150,7 @@ return $record->attachments ? $record->attachments->count() : 0;
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2">
-                            <div class="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-2 text-[11px] font-medium text-slate-600">
+                            <div class="dh-sub-count-badge">
                                 <i class="fa-regular fa-folder"></i>
                                 <span>{{ $totalSubfolders }} subfolder{{ $totalSubfolders === 1 ? '' : 's' }}</span>
                             </div>

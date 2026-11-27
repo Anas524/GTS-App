@@ -2,6 +2,12 @@
 
 @section('title', 'Document Hub')
 
+@push('head')
+
+<link rel="stylesheet" href="{{ asset('css/dh-index.css') }}?v=2">
+
+@endpush
+
 @section('content')
 <section class="text-dec-none p-font py-8 px-4">
     @php
@@ -20,217 +26,27 @@
     });
     @endphp
 
-    <style>
-        .dh-drive-shell {
-            display: grid;
-            grid-template-columns: 280px minmax(0, 1fr);
-            gap: 1.25rem;
-            align-items: start;
-        }
-
-        .dh-drive-shell > aside {
-            position: sticky;
-            top: 24px;
-            align-self: start;
-        }
-
-        .dh-glass {
-            background: rgba(255, 255, 255, 0.92);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(226, 232, 240, 0.9);
-            box-shadow: 0 10px 35px rgba(15, 23, 42, 0.06);
-        }
-
-        .dh-sidebar-link.active,
-        .dh-sidebar-link:hover {
-            background: linear-gradient(135deg, #0ea5e9, #0284c7);
-            color: #fff;
-            border-color: transparent;
-        }
-
-        .dh-folder-card.is-selected {
-            border-color: #38bdf8 !important;
-            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.12);
-            background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%);
-        }
-
-        .dh-folder-card .dh-folder-menu {
-            top: calc(100% + 8px);
-            right: 0;
-            left: auto;
-        }
-
-        .dh-folder-card {
-            position: relative;
-            z-index: 1;
-            overflow: visible;
-        }
-
-        .dh-folder-card.menu-open {
-            z-index: 120;
-        }
-
-        .dh-folder-menu {
-            display: none;
-        }
-
-        .dh-folder-menu.is-open {
-            display: block;
-        }
-
-        .dh-folder-line {
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-            white-space: normal;
-            word-break: break-word;
-        }
-
-        .dh-view-toggle-btn {
-            border: 1px solid #cbd5e1;
-            background: #fff;
-            color: #64748b;
-            transition: all 0.2s ease;
-        }
-
-        .dh-view-toggle-btn:hover {
-            background: #f8fafc;
-            color: #0f172a;
-        }
-
-        .dh-view-toggle-btn.is-active {
-            background: #0f172a;
-            color: #fff;
-            border-color: #0f172a;
-            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
-        }
-
-        .dh-folder-menu-item {
-            display: flex;
-            width: 100%;
-            align-items: center;
-            gap: 12px;
-            padding: 10px 12px;
-            border: 0 !important;
-            outline: 0 !important;
-            background: transparent !important;
-            box-shadow: none !important;
-            border-radius: 12px;
-            text-align: left;
-            font-size: 12px;
-            font-weight: 500;
-            color: #334155;
-            transition: background-color 0.18s ease, color 0.18s ease;
-            text-decoration: none !important;
-        }
-
-        .dh-folder-menu-item:hover {
-            background: #f8fafc !important;
-            color: #0f172a;
-        }
-
-        .dh-folder-menu-item.danger {
-            color: #e11d48;
-        }
-
-        .dh-folder-menu-item.danger:hover {
-            background: #fff1f2 !important;
-            color: #be123c;
-        }
-
-        #dh-list-wrap {
-            overflow: visible;
-        }
-
-        #dh-list-wrap table {
-            overflow: visible;
-        }
-
-        #dh-list-wrap tbody,
-        #dh-list-wrap tr,
-        #dh-list-wrap td {
-            overflow: visible;
-        }
-
-        .dh-folder-row {
-            position: relative;
-            z-index: 1;
-        }
-
-        .dh-folder-row.menu-open-row {
-            z-index: 220;
-        }
-
-        .dh-list-action-cell {
-            position: relative;
-            overflow: visible !important;
-        }
-
-        .dh-list-action-anchor {
-            position: relative;
-            display: inline-block;
-            overflow: visible !important;
-        }
-
-        .dh-list-action-anchor.menu-open-anchor {
-            z-index: 240;
-        }
-
-        .dh-list-action-cell.menu-open-cell {
-            z-index: 230;
-        }
-
-        .dh-folder-row .dh-folder-menu {
-            top: calc(100% + 8px);
-            right: 0;
-            left: auto;
-        }
-
-        .dh-folder-row:last-child .dh-folder-menu,
-        .dh-folder-row:nth-last-child(2) .dh-folder-menu {
-            top: auto;
-            bottom: calc(100% + 8px);
-        }
-
-        .dh-folder-menu {
-            z-index: 260;
-        }
-
-        @media (max-width: 1024px) {
-            .dh-drive-shell {
-                grid-template-columns: 1fr;
-            }
-            .dh-drive-shell > aside {
-                position: relative !important;
-                top: auto !important;
-            }
-        }
-
-        @media (max-width: 640px) {
-            .dh-drive-topbar {
-                flex-direction: column;
-                align-items: stretch;
-            }
-        }
-    </style>
-
     <div id="dh-root"
         data-existing-names='@json($existingNames)'
+        data-star-toggle-url="{{ route('dh.starred.toggle') }}"
         class="max-w-7xl mx-auto font-plus space-y-5">
 
         {{-- top breadcrumb --}}
-        <div class="flex flex-wrap items-center gap-2 text-[12px] text-slate-500">
-            <a href="{{ route('admin.dashboard') }}"
-                class="inline-flex items-center gap-2 rounded-full px-1 py-1 font-semibold text-slate-700 no-underline hover:text-slate-900 leading-none transition">
-                <i class="fa-solid fa-arrow-left text-[11px] leading-none translate-y-[1px]"></i>
-                <span class="leading-none">Back to dashboard</span>
+        <div class="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/80 bg-white/80 px-4 py-3 shadow-sm backdrop-blur-md">
+            <a
+                href="{{ route('admin.dashboard') }}"
+                class="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 no-underline transition hover:bg-sky-50 hover:text-sky-700"
+            >
+                <i class="fa-solid fa-house text-sky-600"></i>
+                <span>Dashboard</span>
             </a>
 
-            <span class="text-slate-300">/</span>
+            <i class="fa-solid fa-chevron-right text-[10px] text-slate-300"></i>
 
-            <span class="font-semibold text-slate-700 leading-none">Document Hub</span>
+            <span class="inline-flex items-center gap-2 rounded-xl bg-sky-50 px-3 py-2 text-sm font-bold text-sky-700">
+                <i class="fa-solid fa-folder-tree"></i>
+                <span>Document Hub</span>
+            </span>
         </div>
 
         <div class="dh-drive-shell">
@@ -273,6 +89,17 @@
                             <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600">{{ $totalFiles }}</span>
                         </div>
 
+                        <a href="{{ route('dh.starred.index') }}"
+                        class="dh-sidebar-link flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-3 py-3 text-[12px] font-semibold text-slate-700 transition-all">
+                            <span class="inline-flex items-center gap-2">
+                                <i class="fa-regular fa-star text-[12px]"></i>
+                                Starred
+                            </span>
+                            <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600">
+                                View
+                            </span>
+                        </a>
+
                         @if($isAdmin)
                         <a href="{{ route('dh.trash.index') }}"
                             class="dh-sidebar-link flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-3 py-3 text-[12px] font-semibold text-slate-700 transition-all">
@@ -303,32 +130,53 @@
                 {{-- top toolbar --}}
                 <div class="dh-glass dh-drive-topbar rounded-3xl px-4 py-4 md:px-5 md:py-5">
                     <div class="flex flex-wrap items-center justify-between gap-4">
-                        <div>
-                            <h2 class="text-xl md:text-2xl font-semibold text-slate-900">My Drive</h2>
-                            <p class="mt-1 text-xs text-slate-500">
-                                Browse root folders, open contents, jump into subfolders, and manage the hub layout.
-                            </p>
+                        <div class="flex min-w-0 items-center gap-3">
+                            <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-500 to-blue-700 text-white shadow-lg shadow-sky-200/60">
+                                <i class="fa-solid fa-folder-open text-2xl"></i>
+                            </div>
+
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h2 class="text-xl font-bold tracking-tight text-slate-900 md:text-2xl">
+                                        My Drive
+                                    </h2>
+
+                                    <span class="rounded-full border border-sky-100 bg-sky-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-sky-700">
+                                        Workspace
+                                    </span>
+                                </div>
+
+                                <p class="mt-1 max-w-2xl text-xs leading-5 text-slate-500">
+                                    Manage your folders, explore documents, and keep your workspace organised.
+                                </p>
+                            </div>
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2">
-                            <div class="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-2 text-[11px] font-medium text-slate-600">
+                            <div class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-600 shadow-sm">
                                 <i class="fa-regular fa-folder"></i>
                                 <span>{{ $totalFolders }} folder{{ $totalFolders === 1 ? '' : 's' }}</span>
                             </div>
 
-                            <div class="inline-flex rounded-full bg-white p-1 gap-1">
-                                <button type="button"
+                            <div class="dh-view-toggle-group inline-flex items-center gap-1 rounded-2xl p-1.5">
+                                <button
+                                    type="button"
                                     id="dh-grid-view-btn"
-                                    class="dh-view-toggle-btn is-active inline-flex h-12 w-12 items-center justify-center rounded-full"
-                                    title="Grid view">
-                                    <i class="fa-solid fa-table-cells-large text-[14px]"></i>
+                                    class="dh-view-toggle-btn is-active inline-flex h-10 w-10 items-center justify-center rounded-xl"
+                                    title="Grid view"
+                                    aria-label="Grid view"
+                                    aria-pressed="true">
+                                    <i class="fa-solid fa-table-cells-large text-sm"></i>
                                 </button>
 
-                                <button type="button"
+                                <button
+                                    type="button"
                                     id="dh-list-view-btn"
-                                    class="dh-view-toggle-btn inline-flex h-12 w-12 items-center justify-center rounded-full"
-                                    title="List view">
-                                    <i class="fa-solid fa-list-ul text-[14px]"></i>
+                                    class="dh-view-toggle-btn inline-flex h-10 w-10 items-center justify-center rounded-xl"
+                                    title="List view"
+                                    aria-label="List view"
+                                    aria-pressed="false">
+                                    <i class="fa-solid fa-list-ul text-sm"></i>
                                 </button>
                             </div>
                         </div>
@@ -432,6 +280,17 @@
                                         data-folder-info-btn>
                                         <i class="fa-solid fa-info w-4 text-slate-400"></i>
                                         Folder information
+                                    </button>
+
+                                    <button type="button"
+                                        class="dh-folder-menu-item"
+                                        data-dh-star-toggle
+                                        data-item-type="folder"
+                                        data-item-id="{{ $folder->id }}"
+                                        data-item-name="{{ $folder->folder_name }}"
+                                        data-starred="{{ in_array($folder->id, $starredFolderIds ?? []) ? '1' : '0' }}">
+                                        <i class="{{ in_array($folder->id, $starredFolderIds ?? []) ? 'fa-solid' : 'fa-regular' }} fa-star w-4 text-amber-500"></i>
+                                        <span>{{ in_array($folder->id, $starredFolderIds ?? []) ? 'Remove from Starred' : 'Add to Starred' }}</span>
                                     </button>
 
                                     @if($isAdmin)
@@ -598,6 +457,17 @@
                                                 data-folder-info-btn>
                                                 <i class="fa-solid fa-info w-4 text-slate-400"></i>
                                                 Folder information
+                                            </button>
+
+                                            <button type="button"
+                                                class="dh-folder-menu-item"
+                                                data-dh-star-toggle
+                                                data-item-type="folder"
+                                                data-item-id="{{ $folder->id }}"
+                                                data-item-name="{{ $folder->folder_name }}"
+                                                data-starred="{{ in_array($folder->id, $starredFolderIds ?? []) ? '1' : '0' }}">
+                                                <i class="{{ in_array($folder->id, $starredFolderIds ?? []) ? 'fa-solid' : 'fa-regular' }} fa-star w-4 text-amber-500"></i>
+                                                <span>{{ in_array($folder->id, $starredFolderIds ?? []) ? 'Remove from Starred' : 'Add to Starred' }}</span>
                                             </button>
 
                                             @if($isAdmin)

@@ -1,0 +1,394 @@
+
+/* Subfolders page layout */
+.dh-sub-shell {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 1.25rem;
+    min-width: 0;
+}
+
+.dh-glass {
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    box-shadow: 0 10px 35px rgba(15, 23, 42, 0.06);
+}
+
+.dh-sub-sidebar-link {
+    transition: background .2s ease,
+                color .2s ease,
+                border-color .2s ease,
+                box-shadow .2s ease;
+}
+
+.dh-sub-sidebar-link.active,
+.dh-sub-sidebar-link:hover {
+    background: linear-gradient(135deg, #0f172a, #1e293b);
+    color: #fff;
+    border-color: transparent;
+}
+
+.dh-sub-card {
+    min-width: 0;
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    transition: border-color .22s ease,
+                box-shadow .22s ease,
+                transform .22s ease,
+                background .22s ease;
+}
+
+.dh-sub-card:hover {
+    border-color: #bae6fd;
+    box-shadow: 0 14px 30px rgba(15, 23, 42, 0.075);
+    transform: translateY(-2px);
+}
+
+.dh-sub-card.is-selected {
+    border-color: #38bdf8 !important;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.12);
+    background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+}
+
+.dh-sub-menu {
+    display: none;
+}
+
+.dh-sub-menu.is-open {
+    display: block;
+}
+
+.dh-sub-line {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Responsive layout */
+@media (max-width: 1024px) {
+    .dh-sub-shell {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 640px) {
+    .dh-sub-topbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
+
+
+/* =========================================
+   Premium Subfolders page
+   ========================================= */
+
+#dh-sub-root,
+#dh-sub-root *,
+#dh-sub-root *::before,
+#dh-sub-root *::after {
+    box-sizing: border-box;
+}
+
+#dh-sub-root {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+
+.dh-sub-shell,
+.dh-sub-shell > aside,
+.dh-sub-shell > div {
+    min-width: 0;
+    max-width: 100%;
+}
+
+/* Sidebar */
+.dh-sub-shell > aside {
+    align-self: start;
+    border-radius: 24px;
+}
+
+.dh-sub-sidebar-link {
+    text-decoration: none;
+}
+
+.dh-sub-sidebar-link.active,
+.dh-sub-sidebar-link:hover {
+    background: linear-gradient(135deg, #0ea5e9, #0369a1);
+    color: #fff;
+    box-shadow: 0 7px 18px rgba(14, 165, 233, 0.14);
+}
+
+.dh-sub-sidebar-link.active i,
+.dh-sub-sidebar-link:hover i {
+    color: #fff;
+}
+
+/* Main header */
+.dh-sub-topbar {
+    min-width: 0;
+    position: relative;
+    overflow: visible;
+    gap: 18px;
+    padding: 22px;
+    border: 1px solid rgba(226, 232, 240, 0.85);
+    border-radius: 24px;
+    background:
+        radial-gradient(ellipse at top right, rgba(186, 230, 253, 0.35), transparent 45%),
+        rgba(255, 255, 255, 0.94);
+    box-shadow: 0 12px 35px rgba(15, 23, 42, 0.055);
+}
+
+.dh-sub-topbar h2 {
+    color: #0f172a;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    overflow-wrap: anywhere;
+}
+
+.dh-sub-topbar input#dh-sub-search {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 14px 10px 42px;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    outline: none;
+    background: rgba(255, 255, 255, 0.92);
+    color: #0f172a;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.025);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dh-sub-topbar input#dh-sub-search:focus {
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.13);
+}
+
+.dh-sub-topbar input#dh-sub-search::placeholder {
+    color: #94a3b8;
+}
+
+.dh-sub-count-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 30px;
+    padding: 5px 11px;
+    border: 1px solid #bae6fd;
+    border-radius: 999px;
+    background: #f0f9ff;
+    color: #0369a1;
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.dh-sub-topbar input {
+    min-width: 0;
+    max-width: 100%;
+}
+
+#dh-sub-delete-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 10px 14px;
+    border: 1px solid #fecdd3;
+    border-radius: 13px;
+    background: linear-gradient(180deg, #fff1f2, #ffe4e6);
+    color: #be123c;
+    font-size: 13px;
+    font-weight: 700;
+    transition: background 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+#dh-sub-delete-btn:not(:disabled):hover {
+    background: #ffe4e6;
+    box-shadow: 0 7px 16px rgba(225, 29, 72, 0.13);
+    transform: translateY(-1px);
+}
+
+#dh-sub-delete-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+    box-shadow: none;
+    transform: none;
+}
+
+/* Folder cards */
+.dh-sub-card {
+    position: relative;
+    border-radius: 24px;
+    background: linear-gradient(180deg, #ffffff, #fbfdff);
+    box-shadow: 0 5px 18px rgba(15, 23, 42, 0.035);
+}
+
+.dh-sub-card:focus-within {
+    outline: 2px solid #7dd3fc;
+    outline-offset: 2px;
+}
+
+.dh-sub-card.is-selected {
+    border-color: #38bdf8 !important;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.13),
+                0 10px 24px rgba(14, 165, 233, 0.08);
+    background: linear-gradient(180deg, #ffffff, #f0f9ff);
+}
+
+/* Folder menu */
+.dh-sub-more-btn {
+    transition: background .2s ease,
+                color .2s ease,
+                border-color .2s ease;
+}
+
+.dh-sub-more-btn:hover {
+    border-color: #bae6fd;
+    background: #f0f9ff;
+    color: #0369a1;
+}
+
+.dh-sub-menu {
+    border-radius: 16px;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14);
+}
+
+/* =========================================
+   Premium Subfolders Breadcrumb
+   ========================================= */
+.dh-sub-breadcrumb {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: fit-content;
+    max-width: 100%;
+    min-width: 0;
+    padding: 9px 14px;
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.82);
+    box-shadow: 0 5px 18px rgba(15, 23, 42, 0.045);
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.6;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+.dh-sub-breadcrumb a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #64748b;
+    text-decoration: none;
+    transition: color 0.2s ease;
+}
+
+.dh-sub-breadcrumb a:hover {
+    color: #0284c7;
+}
+
+.dh-sub-breadcrumb .dh-sub-breadcrumb-separator {
+    display: inline-flex;
+    align-items: center;
+    color: #cbd5e1;
+    font-size: 11px;
+}
+
+.dh-sub-breadcrumb .dh-sub-breadcrumb-current {
+    display: inline-block;
+    max-width: 320px;
+    overflow: hidden;
+    color: #0f172a;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Mobile width and wrapping */
+@media (max-width: 640px) {
+    #dh-sub-root {
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+
+    .dh-sub-shell {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+
+    .dh-sub-shell > aside,
+    .dh-sub-shell > div,
+    .dh-sub-topbar {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    .dh-sub-topbar {
+        gap: 14px;
+        padding: 16px;
+        border-radius: 20px;
+    }
+
+    .dh-sub-topbar h2 {
+        font-size: 20px;
+        line-height: 1.35;
+    }
+
+    .dh-sub-count-badge {
+        min-height: 28px;
+        padding: 5px 9px;
+    }
+
+    #dh-sub-delete-btn {
+        width: 100%;
+    }
+
+    .dh-sub-card {
+        border-radius: 20px;
+    }
+
+    .dh-sub-line {
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    .dh-sub-breadcrumb {
+        width: 100%;
+        gap: 6px;
+        padding: 9px 11px;
+        border-radius: 16px;
+        font-size: 12px;
+    }
+
+    .dh-sub-breadcrumb .dh-sub-breadcrumb-current {
+        max-width: 100%;
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dh-sub-sidebar-link,
+    .dh-sub-card,
+    .dh-sub-more-btn,
+    .dh-sub-topbar input#dh-sub-search,
+    #dh-sub-delete-btn {
+        transition: none;
+    }
+
+    .dh-sub-card:hover,
+    #dh-sub-delete-btn:not(:disabled):hover {
+        transform: none;
+    }
+
+    .dh-sub-breadcrumb a {
+        transition: none;
+    }
+}

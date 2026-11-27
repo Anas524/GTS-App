@@ -404,4 +404,117 @@ $(function () {
             $infoModal.removeClass('flex').addClass('hidden');
         }
     });
+
+    // ---------- Starred items ----------
+    $(document).on('click', '[data-dh-star-toggle]', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        const $btn = $(this);
+
+        if ($btn.data('starBusy')) return;
+        $btn.data('starBusy', true);
+
+        const itemType = String($btn.attr('data-item-type') || '');
+        const itemId = String($btn.attr('data-item-id') || '');
+        const itemName = String($btn.attr('data-item-name') || 'Item');
+
+        const csrfToken = $('meta[name="csrf-token"]').attr('content');
+
+        $.ajax({
+            url: rootEl ? rootEl.dataset.starToggleUrl : '',
+            method: 'POST',
+            data: {
+                _token: csrfToken,
+                item_type: itemType,
+                item_id: itemId
+            },
+            success: function (response) {
+                const starred = response.starred === true;
+
+                $btn.attr('data-starred', starred ? '1' : '0');
+                $btn.find('i')
+                    .removeClass('fa-regular fa-solid')
+                    .addClass(starred ? 'fa-solid' : 'fa-regular');
+
+                $btn.find('span').text(
+                    starred ? 'Remove from Starred' : 'Add to Starred'
+                );
+
+                const message = response.message || (
+                    itemName + (starred
+                        ? ' added to Starred'
+                        : ' removed from Starred')
+                );
+
+                let $toast = $('#dh-star-toast');
+
+                if (!$toast.length) {
+                    $toast = $(`
+                        <div id="dh-star-toast"
+                            role="status"
+                            aria-live="polite"
+                            class="fixed bottom-5 right-5 z-[10000] hidden
+                                    w-[min(400px,calc(100vw-32px))]
+                                    rounded-2xl border border-slate-200
+                                    bg-white p-4 shadow-2xl">
+
+                            <div class="flex items-start gap-3">
+                                <div class="flex h-12 w-12 shrink-0 items-center
+                                            justify-center rounded-xl bg-amber-50
+                                            text-amber-500">
+                                    <i class="fa-solid fa-star text-lg"></i>
+                                </div>
+
+                                <div class="min-w-0 flex-1 pt-0.5">
+                                    <h3 class="text-sm font-semibold text-slate-900">
+                                        Starred updated
+                                    </h3>
+
+                                    <p id="dh-star-toast-message"
+                                    class="mt-1 break-words text-xs leading-5
+                                            text-slate-500"></p>
+                                </div>
+
+                                <button type="button"
+                                        id="dh-star-toast-close"
+                                        aria-label="Close notification"
+                                        class="flex h-9 w-9 shrink-0 items-center
+                                            justify-center rounded-full
+                                            border border-slate-200 bg-white
+                                            text-slate-500 transition
+                                            hover:bg-slate-100 hover:text-slate-800">
+                                    <i class="fa-solid fa-xmark text-sm"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `).appendTo('body');
+                }
+
+                $toast.find('#dh-star-toast-message').text(message);
+
+                $toast.stop(true, true).removeClass('hidden').hide().fadeIn(180);
+
+                clearTimeout(window.dhStarToastTimer);
+
+                window.dhStarToastTimer = setTimeout(function () {
+                    $toast.stop(true, true).fadeOut(250);
+                }, 3500);
+            },
+            error: function (xhr) {
+                const message = xhr.responseJSON?.message
+                    || 'Unable to update Starred. Please try again.';
+
+                alert(message);
+            },
+            complete: function () {
+                $btn.data('starBusy', false);
+            }
+        });
+    });
+    
+    $(document).on('click', '#dh-star-toast-close', function () {
+        clearTimeout(window.dhStarToastTimer);
+        $('#dh-star-toast').stop(true, true).fadeOut(150);
+    });
 });

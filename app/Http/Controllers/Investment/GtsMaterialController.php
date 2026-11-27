@@ -28,27 +28,110 @@ class GtsMaterialController extends Controller
         return response()->json($q->get());
     }
 
+    public function export(Request $request)
+    {
+        // Load the isolated PhpSpreadsheet dependencies
+        $autoloadPath = base_path('excel_lib/vendor/autoload.php');
+
+        if (!File::exists($autoloadPath)) {
+            Log::error('Excel export autoloader not found', [
+                'path' => $autoloadPath,
+            ]);
+
+            abort(500, 'Excel export library is unavailable.');
+        }
+
+        require_once $autoloadPath;
+
+        $cycleId = ActiveCycle::id($request);
+
+        // Keep the existing cycle filtering and ordering
+        $materials = GtsMaterial::with('items')
+            ->forCycle($cycleId)
+            ->orderByDesc('invoice_date')
+            ->orderByDesc('id')
+            ->get();
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('GTS Materials');
+
+        // Column headings
+        $sheet->fromArray([
+            [
+                'S.No',
+                'Invoice Date',
+                'Sales Order / Proforma Invoice',
+                'Invoice No',
+                'Supplier Name',
+                'Brief Description',
+                'Total Material',
+                'Total Shipping Cost',
+            ],
+        ], null, 'A1');
+
+        // Material rows
+        $rows = $materials->values()->map(function ($material, $index) {
+            return [
+                $index + 1,
+                $material->invoice_date?->format('Y-m-d'),
+                $material->sales_order_proforma_invoice,
+                $material->invoice_no,
+                $material->supplier_name,
+                $material->brief_description,
+                $material->total_material,
+                $material->total_shipping_cost,
+            ];
+        })->toArray();
+
+        if (!empty($rows)) {
+            $sheet->fromArray($rows, null, 'A2');
+        }
+
+        // Automatically adjust column widths
+        foreach (range('A', 'H') as $column) {
+            $sheet->getColumnDimension($column)->setAutoSize(true);
+        }
+
+        $fileName = 'GTS-Materials-Cycle-' .
+            $cycleId . '-' . now()->format('Y-m-d') . '.xlsx';
+
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+
+        return response()->streamDownload(
+            function () use ($writer) {
+                $writer->save('php://output');
+            },
+            $fileName,
+            [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ]
+        );
+    }
+
     // Store a new draft entry
     public function store(Request $request)
     {
         $c = ActiveCycle::id($request);
-        
+
         // money in (from UI)
         $uiTotal   = $this->dec7($request->input('ui_total_material', 0));
         $buyTotal  = $this->dec7($request->input('total_material_buy', $uiTotal));
         $noVat     = $this->dec7($request->input('total_material', 0));
         $vat       = $this->dec7($request->input('total_vat', ($request->input('total_material', 0) * 0.05)));
         $weight    = $this->dec7($request->input('total_weight', 0));
-        
+
         // shipping
         $shipping  = $this->dec7($request->input('shipping_cost', 0));
         $dgd       = $this->dec7($request->input('dgd', 0));
         $labour    = $this->dec7($request->input('labour', 0));
         $totShip   = $this->dec7($request->input('total_shipping_cost', ($request->input('shipping_cost', 0) + $request->input('dgd', 0) + $request->input('labour', 0))));
-        
+
         $material = GtsMaterial::create([
             'cycle_id'            => $c,
             'invoice_date'        => $request->invoice_date,
+            'sales_order_proforma_invoice' => $request->input('sales_order_proforma_invoice'),
             'invoice_no'          => $request->invoice_no,
             'supplier_name'       => $request->supplier_name,
             'brief_description'   => $request->brief_description,
@@ -98,19 +181,23 @@ class GtsMaterialController extends Controller
     {
         $c = ActiveCycle::id($request);
         $material = GtsMaterial::with('items')->forCycle($c)->findOrFail($id);
-    
+
         // basic fields
         $shipping = $this->dec7($request->input('shipping_cost', 0));
         $dgd      = $this->dec7($request->input('dgd', 0));
         $labour   = $this->dec7($request->input('labour', 0));
-        
+
         // if client passed total_shipping_cost use it, else sum parts
         $material->total_shipping_cost = $this->dec7($request->input(
             'total_shipping_cost',
             ((float)$shipping + (float)$dgd + (float)$labour)
         ));
-    
+
         $material->invoice_date      = $request->input('invoice_date', $material->invoice_date);
+        $material->sales_order_proforma_invoice = $request->input(
+            'sales_order_proforma_invoice',
+            $material->sales_order_proforma_invoice
+        );
         $material->invoice_no        = $request->input('invoice_no', $material->invoice_no);
         $material->supplier_name     = $request->input('supplier_name', $material->supplier_name);
         $material->brief_description = $request->input('brief_description', $material->brief_description);
@@ -121,7 +208,7 @@ class GtsMaterialController extends Controller
         $material->shipping_cost       = $shipping;
         $material->dgd                 = $dgd;
         $material->labour              = $labour;
-    
+
         // replace items if sent (unchanged)
         if ($request->has('materials') && is_array($request->materials)) {
             $material->items()->delete();
@@ -148,14 +235,14 @@ class GtsMaterialController extends Controller
                 ]);
             }
         }
-    
+
         // Prefer incoming UI totals if present
         $hasUi      = $request->filled('ui_total_material');
         $hasBuy     = $request->filled('total_material_buy');
         $hasNoVat   = $request->filled('total_material');
         $hasVat     = $request->filled('total_vat');
         $hasWeight  = $request->filled('total_weight');
-    
+
         if ($hasUi || $hasBuy || $hasNoVat || $hasVat || $hasWeight) {
             if ($hasUi)     $material->ui_total_material  = $this->dec7($request->ui_total_material);
             if ($hasBuy)    $material->total_material_buy = $this->dec7($request->total_material_buy);
@@ -168,31 +255,31 @@ class GtsMaterialController extends Controller
             $totalNoVat  = 0.0;
             $totalBuy    = 0.0;
             $totalWeight = 0.0;
-    
+
             foreach ($material->items as $it) {
                 $units    = (float) ($it->units ?? 0);
                 $unit     = (float) ($it->unit_price ?? 0);
                 $vatInput = (float) ($it->vat ?? 0);
                 $wctn     = (float) ($it->weight_per_ctn ?? 0);
                 $ctns     = (float) ($it->ctns ?? 0);
-    
+
                 $base   = $units * $unit;
                 $rowBuy = ($vatInput > 1) ? ($base * $vatInput) : $base;
-    
+
                 $totalNoVat  += $base;
                 $totalBuy    += $rowBuy;
                 $totalWeight += ($wctn * $ctns);
             }
-    
+
             $material->total_material     = $this->dec7($totalNoVat);
             $material->total_vat          = $this->dec7($totalNoVat * 0.05);
             $material->total_material_buy = $this->dec7($totalBuy);
             $material->ui_total_material  = $this->dec7($totalBuy);
             $material->total_weight       = $this->dec7($totalWeight);
         }
-    
+
         $material->save();
-    
+
         return response()->json([
             'ok'                  => true,
             'total_shipping_cost' => $material->total_shipping_cost,
@@ -278,58 +365,57 @@ class GtsMaterialController extends Controller
     {
         $c = ActiveCycle::id($request);
         $material = GtsMaterial::forCycle($c)->findOrFail($id);
-    
+
         $request->validate([
             'invoice'   => 'nullable|array',
             'invoice.*' => 'file|mimes:jpg,jpeg,png,pdf|max:10240',
-    
+
             'receipt'   => 'nullable|array',
             'receipt.*' => 'file|mimes:jpg,jpeg,png,pdf|max:10240',
-    
+
             'note'      => 'nullable|array',
             'note.*'    => 'file|mimes:jpg,jpeg,png,pdf|max:10240',
         ]);
-    
+
         try {
             // decode existing
             $invoicePaths = json_decode($material->invoice_path ?? '[]', true);
             $receiptPaths = json_decode($material->receipt_path ?? '[]', true);
             $notePaths    = json_decode($material->note_path ?? '[]', true);
-    
+
             foreach ((array)$request->file('invoice') as $file) {
                 if ($file && $file->isValid()) {
                     $invoicePaths[] = $file->store('attachments/material/invoice', 'public');
                 }
             }
-    
+
             foreach ((array)$request->file('receipt') as $file) {
                 if ($file && $file->isValid()) {
                     $receiptPaths[] = $file->store('attachments/material/receipt', 'public');
                 }
             }
-    
+
             foreach ((array)$request->file('note') as $file) {
                 if ($file && $file->isValid()) {
                     $notePaths[] = $file->store('attachments/material/note', 'public');
                 }
             }
-    
+
             $material->invoice_path = json_encode($invoicePaths);
             $material->receipt_path = json_encode($receiptPaths);
             $material->note_path    = json_encode($notePaths);
-    
+
             $material->save();
-    
+
             return response()->json([
                 'success' => true,
                 'message' => 'Attachments uploaded successfully.',
                 'attachments' => $this->getAttachments($request, $material->id)->getData()
             ]);
-    
         } catch (\Throwable $e) {
-    
+
             Log::error('Upload failed', ['error' => $e->getMessage()]);
-    
+
             return response()->json([
                 'success' => false,
                 'message' => 'Upload failed. Please try again.'
@@ -341,28 +427,28 @@ class GtsMaterialController extends Controller
     {
         $c = ActiveCycle::id($request);
         $m = \App\Models\Investment\GtsMaterial::forCycle($c)->find($id);
-    
+
         if (!$m) {
             return response()->json(['error' => 'Not found'], 404);
         }
-    
+
         // helper to build files list (supports old + new format)
         $build = function ($kind, $raw) use ($id) {
 
             if (!$raw) return [];
-        
+
             $paths = json_decode($raw, true);
             if (!is_array($paths)) {
                 $paths = [$raw];
             }
-        
+
             $files = [];
-        
+
             foreach ($paths as $p) {
-        
+
                 // DO NOT BLOCK if file not found
                 // because your path is mismatched on live
-        
+
                 $files[] = [
                     'url'  => route('investment.material.file.show', [
                         'id' => $id,
@@ -372,10 +458,10 @@ class GtsMaterialController extends Controller
                     'path' => $p,
                 ];
             }
-        
+
             return $files;
         };
-    
+
         return response()->json([
             'invoice' => $build('invoice', $m->invoice_path),
             'receipt' => $build('receipt', $m->receipt_path),
@@ -387,44 +473,44 @@ class GtsMaterialController extends Controller
     {
         $c = ActiveCycle::id($request);
         $material = GtsMaterial::forCycle($c)->findOrFail($id);
-    
+
         $files = [
             'invoice' => $material->invoice_path,
             'receipt' => $material->receipt_path,
             'note'    => $material->note_path,
         ];
-    
+
         $files = array_filter($files, fn($p) => $p && Storage::disk('public')->exists($p));
         if (empty($files)) abort(404, 'No attachments to download.');
-    
+
         $zipName = "material_attachments_{$id}.zip";
         $tmpDir  = storage_path('app/tmp');
         if (!is_dir($tmpDir)) @mkdir($tmpDir, 0755, true);
-    
+
         $zipPath = $tmpDir . DIRECTORY_SEPARATOR . $zipName;
-    
+
         $zip = new \ZipArchive();
         if ($zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
             abort(500, 'Could not create zip.');
         }
-    
+
         foreach ($files as $kind => $path) {
             $full = Storage::disk('public')->path($path);
             $zip->addFile($full, $kind . '-' . basename($path));
         }
-    
+
         $zip->close();
-    
+
         return response()->download($zipPath, $zipName, [
             'Content-Type' => 'application/zip',
         ])->deleteFileAfterSend(true);
     }
-        
+
     public function showFile(Request $request, $id, string $kind)
     {
         $c = ActiveCycle::id($request);
         $material = GtsMaterial::forCycle($c)->findOrFail($id);
-    
+
         // map field
         $field = match ($kind) {
             'invoice' => 'invoice_path',
@@ -432,50 +518,50 @@ class GtsMaterialController extends Controller
             'note'    => 'note_path',
             default   => null,
         };
-    
+
         if (!$field) abort(404);
-    
+
         // PRIORITY 1: path from query (multi-file support)
         $path = $request->query('path');
-    
+
         // FALLBACK: DB value (old + new format)
         if (!$path) {
             $raw = $material->{$field};
-    
+
             if (!$raw) abort(404);
-    
+
             $decoded = json_decode($raw, true);
-    
+
             if (is_array($decoded)) {
                 $path = $decoded[0] ?? null; // first file fallback
             } else {
                 $path = $raw; // old single file
             }
         }
-    
+
         if (!$path) abort(404);
-    
+
         // SECURITY (keep this)
         if (!str_starts_with($path, 'attachments/material/')) {
             abort(403);
         }
-    
+
         // FIXED PATHS (ONLY VALID ONES)
         $pathsToTry = [
             base_path('storage/app/public/' . $path),                // REAL LIVE PATH
             base_path('public_html/storage/app/public/' . $path),    // fallback (if nested)
             public_path('storage/' . $path),                         // if symlink exists
         ];
-    
+
         $fullPath = null;
-    
+
         foreach ($pathsToTry as $p) {
             if (file_exists($p)) {
                 $fullPath = $p;
                 break;
             }
         }
-    
+
         // STILL NOT FOUND → LOG EXACTLY
         if (!$fullPath) {
             Log::error('FILE NOT FOUND', [
@@ -484,16 +570,16 @@ class GtsMaterialController extends Controller
             ]);
             abort(404);
         }
-    
+
         // DOWNLOAD MODE
         if ($request->boolean('download')) {
             return response()->download($fullPath, basename($path));
         }
-    
+
         // VIEW MODE
         return response()->file($fullPath);
     }
-    
+
     public function totals(Request $request)
     {
         $materialsTable = 'gts_materials';
@@ -543,13 +629,13 @@ class GtsMaterialController extends Controller
         } elseif (in_array('total_material', $cols)) {
             $materialCol = 'm.total_material';
         }
-        
+
         $material = 0.0;
         if ($materialCol) {
             $material = (float) (clone $base)
                 ->selectRaw("ROUND(SUM(COALESCE($materialCol,0)),2) as s")
                 ->value('s');
-        
+
             // If ui_total_material happens to be zero for legacy rows, fall back once to total_material
             if ($material === 0.0 && $materialCol !== 'm.total_material' && in_array('total_material', $cols)) {
                 $material = (float) (clone $base)
@@ -598,7 +684,7 @@ class GtsMaterialController extends Controller
             ],
         ]);
     }
-    
+
     protected function dec7($v): ?string
     {
         if ($v === null) return null;
@@ -618,93 +704,93 @@ class GtsMaterialController extends Controller
         }
         return $s;
     }
-    
+
     public function deleteAttachment(Request $request, $id)
     {
         $c = ActiveCycle::id($request);
         $material = GtsMaterial::forCycle($c)->findOrFail($id);
-    
+
         $type = $request->input('type');   // invoice / receipt / note
         $index = (int) $request->input('index');
-    
+
         $field = match ($type) {
             'invoice' => 'invoice_path',
             'receipt' => 'receipt_path',
             'note'    => 'note_path',
             default   => null,
         };
-    
+
         if (!$field) {
             return response()->json(['error' => 'Invalid type'], 400);
         }
-    
+
         $paths = json_decode($material->{$field} ?? '[]', true);
-    
+
         if (!isset($paths[$index])) {
             return response()->json(['error' => 'File not found'], 404);
         }
-    
+
         // delete physical file
         $filePath = $paths[$index];
         if (Storage::disk('public')->exists($filePath)) {
             Storage::disk('public')->delete($filePath);
         }
-    
+
         // remove ONLY that file
         unset($paths[$index]);
         $paths = array_values($paths); // reindex
-    
+
         $material->{$field} = json_encode($paths);
         $material->save();
-    
+
         return response()->json([
             'success' => true,
             'attachments' => $this->getAttachments($request, $id)->getData()
         ]);
     }
-    
+
     public function downloadZip(Request $request, $id)
     {
         $c = ActiveCycle::id($request);
         $material = GtsMaterial::forCycle($c)->findOrFail($id);
-    
+
         $files = [
             'invoice' => $material->invoice_path,
             'receipt' => $material->receipt_path,
             'note'    => $material->note_path,
         ];
-    
+
         $files = array_filter($files, fn($p) => $p && Storage::disk('public')->exists($p));
         if (empty($files)) abort(404, 'No attachments to download.');
-    
+
         $zipName = "material_attachments_{$id}.zip";
         $tmpDir = storage_path('app/tmp');
         if (!is_dir($tmpDir)) @mkdir($tmpDir, 0755, true);
-    
+
         $zipPath = $tmpDir . DIRECTORY_SEPARATOR . $zipName;
-    
+
         $zip = new \ZipArchive();
         if ($zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
             abort(500, 'Could not create zip.');
         }
-    
+
         foreach ($files as $kind => $path) {
             $full = Storage::disk('public')->path($path);
             $zip->addFile($full, $kind . '-' . basename($path));
         }
-    
+
         $zip->close();
-    
+
         return response()->download($zipPath, $zipName)->deleteFileAfterSend(true);
     }
-    
+
     private function buildFiles($id, $kind, $paths)
     {
         $paths = is_array($paths) ? $paths : json_decode($paths ?? '[]', true);
-    
+
         return collect($paths)->map(function ($p) use ($id, $kind) {
             return [
-                'url' => route('investment.material.file.show', ['id'=>$id, 'kind'=>$kind, 'path'=>$p]),
+                'url' => route('investment.material.file.show', ['id' => $id, 'kind' => $kind, 'path' => $p]),
                 'name' => basename($p),
             ];
         })->values();

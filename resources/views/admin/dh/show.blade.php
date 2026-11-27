@@ -3,97 +3,9 @@
 @section('title', 'Document Hub')
 
 @push('head')
-<style>
-    /* ---------- Custom scrollbar (Chrome/Edge/Safari) ---------- */
-    .dh-scroll::-webkit-scrollbar {
-        width: 10px;
-    }
 
-    .dh-scroll::-webkit-scrollbar-track {
-        background: rgba(255, 255, 255, 0.06);
-        border-radius: 999px;
-    }
+<link rel="stylesheet" href="{{ asset('css/dh-show.css') }}?v=3">
 
-    .dh-scroll::-webkit-scrollbar-thumb {
-        background: rgba(56, 189, 248, 0.55);
-        /* sky-ish */
-        border-radius: 999px;
-        border: 2px solid rgba(2, 6, 23, 0.65);
-        /* blend with dark bg */
-    }
-
-    .dh-scroll::-webkit-scrollbar-thumb:hover {
-        background: rgba(56, 189, 248, 0.8);
-    }
-
-    /* ---------- Firefox scrollbar ---------- */
-    .dh-scroll {
-        scrollbar-width: thin;
-        scrollbar-color: rgba(56, 189, 248, 0.65) rgba(255, 255, 255, 0.06);
-    }
-
-    #dh-selected-list {
-        white-space: normal;
-    }
-
-    #dh-selected-list .file-name {
-        overflow-wrap: anywhere;
-        word-break: break-word;
-    }
-
-    .dh-file-item .truncate {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    #dh-viewer-side-list button {
-        background: transparent !important;
-        border: 0 !important;
-        box-shadow: none !important;
-    }
-
-    #dh-viewer-side-list button:focus {
-        outline: none !important;
-    }
-
-    #dh-viewer-side-list .dh-open {
-        background: transparent !important;
-        border: 0 !important;
-        box-shadow: none !important;
-    }
-
-    #dh-viewer-side-list .dh-open:focus {
-        outline: none !important;
-    }
-
-    .dh-drop-active {
-        position: relative;
-    }
-
-    .dh-drop-active::after {
-        content: "Drop files to upload";
-        position: absolute;
-        inset: 0;
-        background: rgba(14, 165, 233, 0.08);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 20px;
-        font-weight: 600;
-        color: #0284c7;
-    }
-    .dh-zoom-img {
-        will-change: transform;
-    }
-
-    .dh-drive-file-card.dh-bulk-file-selected,
-    #dh-list-wrap tr.dh-bulk-file-selected {
-        border-color: #0ea5e9 !important;
-        background-color: #f0f9ff !important;
-        box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.18);
-    }
-</style>
 @endpush
 
 @section('content')
@@ -114,514 +26,79 @@
     $canManage = $isAdmin;
 
     foreach ($records as $rec) {
-    foreach (($rec->attachments ?? collect()) as $att) {
-    $fileItems->push([
-    'record' => $rec,
-    'attachment' => $att,
-    'record_id' => $rec->id,
-    'name' => $att->original_name ?: ('Attachment ' . $att->id),
-    'mime' => $att->mime,
-    'date' => $rec->doc_date ? $rec->doc_date->format('d M Y') : '—',
-    'created' => optional($att->created_at)->format('d M Y'),
-    'description' => $att->description,
-    ]);
-    }
+        foreach (($rec->attachments ?? collect()) as $att) {
+            $fileItems->push([
+            'record' => $rec,
+            'attachment' => $att,
+            'record_id' => $rec->id,
+            'name' => $att->original_name ?: ('Attachment ' . $att->id),
+            'mime' => $att->mime,
+            'date' => $rec->doc_date ? $rec->doc_date->format('d M Y') : '—',
+            'created' => optional($att->created_at)->format('d M Y'),
+            'description' => $att->description,
+            ]);
+        }
     }
     @endphp
-
-    <style>
-        .dh-drive-shell {
-            display: grid;
-            grid-template-columns: 280px minmax(0, 1fr);
-            gap: 1.25rem;
-            align-items: start;
-        }
-
-        .dh-drive-shell > aside {
-            position: sticky;
-            top: 24px;
-            align-self: start;
-        }
-
-        .dh-glass {
-            position: relative;
-            z-index: 1;
-            background: rgba(255, 255, 255, 0.92);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(226, 232, 240, 0.9);
-            box-shadow: 0 10px 35px rgba(15, 23, 42, 0.06);
-        }
-
-        .dh-drive-sidebar-link.active,
-        .dh-drive-sidebar-link:hover {
-            background: linear-gradient(135deg, #0ea5e9, #0284c7);
-            color: #fff;
-            border-color: transparent;
-        }
-
-        .dh-drive-file-card {
-            transition: box-shadow 0.2s ease, border-color 0.2s ease;
-            overflow: visible;
-            position: relative;
-            z-index: 1;
-        }
-
-        .dh-drive-file-card:hover {
-            transform: none !important;
-            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
-            border-color: rgba(56, 189, 248, 0.35);
-        }
-
-        .dh-drive-file-card.menu-open {
-            z-index: 120;
-        }
-
-        .dh-folder-title {
-            white-space: normal;
-            word-break: break-word;
-            overflow-wrap: anywhere;
-        }
-
-        .dh-drive-file-name {
-            display: -webkit-box !important;
-            -webkit-line-clamp: 2 !important;
-            -webkit-box-orient: vertical !important;
-
-            overflow: hidden !important;
-            white-space: normal !important;
-            word-break: break-word !important;
-        }
-
-        .dh-drive-file-name:hover {
-            position: relative;
-            z-index: 10;
-        }
-
-        .dh-drive-preview {
-            height: 180px;
-        }
-
-        .dh-drive-preview img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        }
-
-        .dh-drive-preview-icon {
-            width: 100%;
-            height: 100%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 1rem;
-            background: linear-gradient(135deg, #f8fafc, #eef2ff);
-            color: #475569;
-            font-size: 2rem;
-        }
-
-        .dh-upload-queue {
-            position: fixed;
-            right: 24px;
-            bottom: 24px;
-            width: 360px;
-            max-width: calc(100vw - 24px);
-            z-index: 60;
-        }
-
-        .dh-view-toggle-btn {
-            border: 1px solid #cbd5e1;
-            background: #fff;
-            color: #64748b;
-            transition: all 0.2s ease;
-        }
-
-        .dh-view-toggle-btn:hover {
-            background: #f8fafc;
-            color: #0f172a;
-        }
-
-        .dh-view-toggle-btn.is-active {
-            background: #0f172a;
-            color: #fff;
-            border-color: #0f172a;
-            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
-        }
-
-        .dh-file-menu-item {
-            display: flex;
-            width: 100%;
-            align-items: center;
-            gap: 12px;
-            padding: 10px 12px;
-            border: 0 !important;
-            outline: 0 !important;
-            background: transparent !important;
-            box-shadow: none !important;
-            border-radius: 12px;
-            text-align: left;
-            font-size: 12px;
-            font-weight: 500;
-            color: #334155;
-            transition: background-color 0.18s ease, color 0.18s ease;
-            text-decoration: none !important;
-        }
-
-        .dh-file-menu-item:link,
-        .dh-file-menu-item:visited,
-        .dh-file-menu-item:hover,
-        .dh-file-menu-item:active {
-            text-decoration: none !important;
-        }
-
-        .dh-file-menu-item * {
-            text-decoration: none !important;
-        }
-
-        .dh-file-menu-item:hover {
-            background: #f8fafc !important;
-            color: #0f172a;
-        }
-
-        .dh-file-menu-item.danger {
-            color: #e11d48;
-        }
-
-        .dh-file-menu-item.danger:hover {
-            background: #fff1f2 !important;
-            color: #be123c;
-        }
-
-        .dh-file-menu {
-            position: fixed;
-            top: 0;
-            left: 0;
-            min-width: 220px;
-            max-width: min(260px, calc(100vw - 20px));
-            max-height: min(360px, calc(100vh - 20px));
-            overflow-y: auto;
-            padding: 8px;
-            border-radius: 18px;
-            border: 1px solid #e2e8f0;
-            background: #fff;
-            box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14);
-            scrollbar-width: thin;
-            scrollbar-color: rgba(148, 163, 184, 0.7) transparent;
-            z-index: 140;
-            overscroll-behavior: contain;
-        }
-
-        .dh-file-menu::-webkit-scrollbar {
-            width: 8px;
-        }
-
-        .dh-file-menu::-webkit-scrollbar-thumb {
-            background: rgba(148, 163, 184, 0.7);
-            border-radius: 999px;
-        }
-
-        .dh-file-menu-anchor {
-            position: relative;
-            z-index: 130;
-        }
-
-        #dh-list-wrap {
-            isolation: isolate;
-            overflow: visible !important;
-        }
-
-        #dh-list-wrap,
-        #dh-list-wrap table,
-        #dh-list-wrap thead,
-        #dh-list-wrap tbody,
-        #dh-list-wrap tr,
-        #dh-list-wrap td {
-            overflow: visible !important;
-        }
-
-        .dh-folder-row {
-            position: relative;
-            z-index: 1;
-        }
-
-        .dh-folder-row.menu-open-row {
-            z-index: 220;
-        }
-
-        .dh-list-action-cell {
-            position: relative;
-            overflow: visible !important;
-        }
-
-        .dh-list-action-anchor {
-            position: relative;
-            display: inline-block;
-            overflow: visible !important;
-            z-index: 130;
-        }
-
-        .dh-list-action-anchor.menu-open-anchor {
-            z-index: 240;
-        }
-
-        .dh-list-action-cell.menu-open-cell {
-            z-index: 230;
-        }
-
-        #dh-list-wrap .dh-folder-menu {
-            z-index: 260 !important;
-        }
-
-        .dh-list-action-cell {
-            position: relative;
-            overflow: visible !important;
-        }
-
-        #dh-list-wrap tbody tr {
-            position: relative;
-            z-index: 1;
-        }
-
-        #dh-list-wrap tbody tr.dh-list-row-menu-open {
-            z-index: 220;
-        }
-
-        .dh-list-action-cell.dh-menu-open-cell {
-            z-index: 230;
-        }
-
-        #dh-list-wrap .dh-file-menu {
-            z-index: 260 !important;
-        }
-
-        #dh-folders-list-wrap {
-            isolation: isolate;
-            overflow: visible !important;
-        }
-
-        #dh-folders-list-wrap,
-        #dh-folders-list-wrap table,
-        #dh-folders-list-wrap thead,
-        #dh-folders-list-wrap tbody,
-        #dh-folders-list-wrap tr,
-        #dh-folders-list-wrap td {
-            overflow: visible !important;
-        }
-
-        #dh-folders-list-wrap tbody tr {
-            position: relative;
-            z-index: 1;
-        }
-
-        #dh-folders-list-wrap tbody tr.dh-list-row-menu-open {
-            z-index: 220;
-        }
-
-        #dh-folders-list-wrap .dh-list-action-cell.dh-menu-open-cell {
-            z-index: 230;
-        }
-
-        #dh-folders-list-wrap .dh-list-action-anchor.dh-menu-open-anchor {
-            z-index: 240;
-        }
-
-        #dh-folders-list-wrap .dh-file-menu {
-            z-index: 260 !important;
-        }
-
-        #dh-folders-box {
-            position: relative;
-            z-index: 1;
-        }
-
-        #dh-folders-box.dh-box-menu-open {
-            z-index: 300;
-        }
-
-        #dh-files-box {
-            position: relative;
-            z-index: 1;
-        }
-
-        .dh-move-tree-node {
-            border-radius: 16px;
-            border: 1px solid transparent;
-            transition: all 0.18s ease;
-        }
-
-        .dh-move-tree-node:hover {
-            background: #f8fafc;
-            border-color: #e2e8f0;
-        }
-
-        .dh-move-tree-node.is-selected {
-            background: #e0f2fe;
-            border-color: #38bdf8;
-        }
-
-        .dh-move-tree-node.is-disabled {
-            opacity: 0.55;
-        }
-
-        .dh-move-tree-btn {
-            width: 100%;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            padding: 10px 12px;
-            border: 0;
-            background: transparent;
-            text-align: left;
-            border-radius: 16px;
-        }
-
-        .dh-move-tree-btn:focus {
-            outline: none;
-        }
-
-        .dh-move-tree-left {
-            min-width: 0;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .dh-move-tree-title {
-            font-size: 12px;
-            font-weight: 600;
-            color: #0f172a;
-            line-height: 1.3;
-            word-break: break-word;
-        }
-
-        .dh-move-tree-meta {
-            font-size: 10px;
-            color: #64748b;
-            margin-top: 2px;
-        }
-
-        .dh-move-tree-children {
-            margin-left: 18px;
-            padding-left: 14px;
-            border-left: 1px dashed #cbd5e1;
-        }
-
-        .dh-move-tree-toggle {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 26px;
-            height: 26px;
-            border-radius: 999px;
-            border: 1px solid #e2e8f0;
-            background: #fff;
-            color: #64748b;
-            flex-shrink: 0;
-        }
-
-        .dh-move-tree-toggle:hover {
-            background: #f8fafc;
-            color: #0f172a;
-        }
-
-        .dh-move-tree-spacer {
-            width: 26px;
-            height: 26px;
-            flex-shrink: 0;
-        }
-
-        .dh-move-tree-check {
-            width: 20px;
-            height: 20px;
-            border-radius: 999px;
-            border: 1px solid #cbd5e1;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-            color: transparent;
-            background: #fff;
-        }
-
-        .dh-move-tree-node.is-selected .dh-move-tree-check {
-            border-color: #0ea5e9;
-            background: #0ea5e9;
-            color: #fff;
-        }
-
-        @media (max-width: 1024px) {
-            .dh-drive-shell {
-                grid-template-columns: 1fr;
-            }
-            .dh-drive-shell > aside {
-                position: relative !important;
-                top: auto !important;
-            }
-        }
-
-        @media (max-width: 768px) {
-            .dh-file-menu {
-                min-width: 190px;
-                max-width: calc(100vw - 16px);
-                max-height: calc(100vh - 16px);
-                border-radius: 16px;
-            }
-        }
-
-        @media (max-width: 640px) {
-            .dh-upload-queue {
-                right: 12px;
-                bottom: 12px;
-                width: calc(100vw - 24px);
-            }
-        }
-    </style>
 
     <div id="dh-show-root"
         class="max-w-7xl mx-auto font-plus space-y-5"
         data-is-admin="{{ $isAdmin ? 1 : 0 }}"
         data-can-upload="{{ $canUpload ? 1 : 0 }}"
-        data-can-manage="{{ $canManage ? 1 : 0 }}">
+        data-can-manage="{{ $canManage ? 1 : 0 }}"
+        data-star-toggle-url="{{ route('dh.starred.toggle') }}">
 
-        {{-- Breadcrumb --}}
-        <div class="flex flex-wrap items-center gap-2 text-[12px] text-slate-500">
-            @if($folder->parent)
-            <a href="{{ route('dh.show', $folder->parent) }}"
-                class="inline-flex items-center gap-2 rounded-full px-1 py-1 font-semibold text-slate-700 no-underline hover:text-slate-900 leading-none transition">
-                <i class="fa-solid fa-arrow-left text-[11px] leading-none translate-y-[1px]"></i>
-                <span class="leading-none">Back to {{ $folder->parent->folder_name }}</span>
-            </a>
-            @else
+        {{-- Premium Breadcrumb --}}
+        <nav aria-label="Breadcrumb"
+            class="dh-show-breadcrumb flex flex-wrap items-center gap-x-2 gap-y-2 rounded-2xl border border-slate-200/80 bg-white/85 px-4 py-3 shadow-sm backdrop-blur-xl">
+
             <a href="{{ route('admin.dashboard') }}"
-                class="inline-flex items-center gap-2 rounded-full px-1 py-1 font-semibold text-slate-700 no-underline hover:text-slate-900 leading-none transition">
-                <i class="fa-solid fa-arrow-left text-[11px] leading-none translate-y-[1px]"></i>
-                <span class="leading-none">Back to dashboard</span>
+                class="dh-breadcrumb-link inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-600 no-underline transition-all duration-200 hover:bg-slate-100 hover:text-slate-900">
+                <i class="fa-solid fa-house text-[11px]"></i>
+                <span>Dashboard</span>
             </a>
+
+            @if($folder->parent)
+                <span class="dh-breadcrumb-separator">
+                    <i class="fa-solid fa-chevron-right"></i>
+                </span>
+
+                <a href="{{ route('dh.show', $folder->parent) }}"
+                    class="dh-breadcrumb-link inline-flex max-w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-600 no-underline transition-all duration-200 hover:bg-sky-50 hover:text-sky-700">
+                    <i class="fa-solid fa-folder-open text-sky-600"></i>
+                    <span class="break-all">Back to {{ $folder->parent->folder_name }}</span>
+                </a>
             @endif
 
-            <span class="text-slate-300">/</span>
+            <span class="dh-breadcrumb-separator">
+                <i class="fa-solid fa-chevron-right"></i>
+            </span>
 
             <a href="{{ route('dh.index') }}"
-                class="font-semibold text-slate-600 no-underline hover:text-slate-900 leading-none transition">
-                Document Hub
+                class="dh-breadcrumb-link inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-600 no-underline transition-all duration-200 hover:bg-sky-50 hover:text-sky-700">
+                <i class="fa-solid fa-layer-group text-sky-600"></i>
+                <span>Document Hub</span>
             </a>
 
             @foreach($breadcrumbs as $crumb)
-            <span class="text-slate-300">/</span>
+                <span class="dh-breadcrumb-separator">
+                    <i class="fa-solid fa-chevron-right"></i>
+                </span>
 
-            @if(!$loop->last)
-            <a href="{{ route('dh.show', $crumb) }}"
-                class="font-semibold text-slate-600 no-underline hover:text-slate-900 leading-none transition">
-                {{ $crumb->folder_name }}
-            </a>
-            @else
-            <span class="font-semibold text-slate-700 leading-none">
-                {{ $crumb->folder_name }}
-            </span>
-            @endif
+                @if(!$loop->last)
+                    <a href="{{ route('dh.show', $crumb) }}"
+                        class="dh-breadcrumb-link inline-flex max-w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-600 no-underline transition-all duration-200 hover:bg-sky-50 hover:text-sky-700">
+                        <i class="fa-solid fa-folder text-sky-600"></i>
+                        <span class="break-all">{{ $crumb->folder_name }}</span>
+                    </a>
+                @else
+                    <span class="dh-breadcrumb-current inline-flex max-w-full items-center gap-2 rounded-xl border border-sky-100 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-800">
+                        <i class="fa-solid fa-folder-open text-sky-600"></i>
+                        <span class="break-all">{{ $crumb->folder_name }}</span>
+                    </span>
+                @endif
             @endforeach
-        </div>
+        </nav>
 
         <div class="dh-drive-shell">
             {{-- Sidebar --}}
@@ -675,6 +152,17 @@
                             <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600">Open</span>
                         </a>
 
+                        <a href="{{ route('dh.starred.index') }}"
+                        class="dh-drive-sidebar-link flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-3 py-3 text-[12px] font-semibold text-slate-700 no-underline transition-all">
+                            <span class="inline-flex items-center gap-2">
+                                <i class="fa-regular fa-star text-[12px]"></i>
+                                Starred
+                            </span>
+                            <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600">
+                                View
+                            </span>
+                        </a>
+
                         @if($isAdmin)
                         <a href="{{ route('dh.trash.index') }}"
                             class="dh-drive-sidebar-link flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-3 py-3 text-[12px] font-semibold text-slate-700 transition-all">
@@ -712,40 +200,70 @@
 
             {{-- Main canvas --}}
             <div id="dh-main-drop-area" class="space-y-4">
-                <div class="dh-glass rounded-3xl px-4 py-4 md:px-6 md:py-5">
-                    <div class="flex flex-wrap items-center justify-between gap-4">
-                        <div>
-                            <h2 class="text-xl md:text-2xl font-semibold text-slate-900">
-                                My Drive <span class="text-slate-400 mx-1">›</span> {{ $folder->folder_name }}
-                            </h2>
-                            <p class="mt-1 text-xs text-slate-500">
-                                Upload directly into this folder and browse files in a simpler Drive-style view.
-                            </p>
+                <div class="dh-glass dh-main-header rounded-3xl px-4 py-5 md:px-6 md:py-6">
+                    <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-5">
+
+                        {{-- Folder heading --}}
+                        <div class="flex min-w-0 items-start gap-3">
+                            <div class="dh-main-header-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl">
+                                <i class="fa-solid fa-folder-open text-xl"></i>
+                            </div>
+
+                            <div class="min-w-0">
+                                <div class="mb-1 flex flex-wrap items-center gap-2">
+                                    <span class="text-[10px] font-bold uppercase tracking-[0.16em] text-sky-600">
+                                        Document Workspace
+                                    </span>
+                                    <span class="h-1 w-1 rounded-full bg-slate-300"></span>
+                                    <span class="text-[10px] font-medium text-slate-400">
+                                        {{ $folderCount }} {{ $folderCount === 1 ? 'subfolder' : 'subfolders' }}
+                                    </span>
+                                </div>
+
+                                <h2 class="break-words text-xl font-bold leading-tight tracking-tight text-slate-900 md:text-2xl">
+                                    <span class="font-semibold text-slate-400">My Drive</span>
+                                    <span class="mx-1 text-slate-300">/</span>
+                                    <span>{{ $folder->folder_name }}</span>
+                                </h2>
+
+                                <p class="mt-2 max-w-2xl text-xs leading-5 text-slate-500 md:text-sm">
+                                    Manage your documents, organize subfolders, and access files in this workspace.
+                                </p>
+                            </div>
                         </div>
 
-                        <div class="flex flex-wrap items-center gap-2">
-                            <div class="inline-flex rounded-full bg-white p-1 gap-1">
-                                <button type="button"
+                        {{-- View and download actions --}}
+                        <div class="dh-main-header-actions flex flex-wrap items-center gap-3 xl:shrink-0">
+                            <div class="dh-view-toggle-group inline-flex items-center gap-1 rounded-2xl p-1.5">
+                                <button
+                                    type="button"
                                     id="dh-grid-view-btn"
-                                    class="dh-view-toggle-btn is-active inline-flex h-12 w-12 items-center justify-center rounded-full"
-                                    title="Grid view">
-                                    <i class="fa-solid fa-table-cells-large text-[14px]"></i>
+                                    class="dh-view-toggle-btn is-active inline-flex h-10 w-10 items-center justify-center rounded-xl"
+                                    title="Grid view"
+                                    aria-label="Grid view"
+                                    aria-pressed="true">
+                                    <i class="fa-solid fa-table-cells-large text-sm"></i>
                                 </button>
 
-                                <button type="button"
+                                <button
+                                    type="button"
                                     id="dh-list-view-btn"
-                                    class="dh-view-toggle-btn inline-flex h-12 w-12 items-center justify-center rounded-full"
-                                    title="List view">
-                                    <i class="fa-solid fa-list-ul text-[14px]"></i>
+                                    class="dh-view-toggle-btn inline-flex h-10 w-10 items-center justify-center rounded-xl"
+                                    title="List view"
+                                    aria-label="List view"
+                                    aria-pressed="false">
+                                    <i class="fa-solid fa-list-ul text-sm"></i>
                                 </button>
                             </div>
 
                             @if($fileCount > 0)
-                            <a href="{{ route('dh.folder.downloadAll', $folder) }}"
-                                class="inline-flex h-12 items-center gap-2 rounded-full bg-slate-900 px-5 text-[12px] font-semibold text-white shadow-sm transition hover:bg-slate-800">
-                                <i class="fa-solid fa-file-zipper text-[12px]"></i>
-                                <span>Download all</span>
-                            </a>
+                                <a
+                                    href="{{ route('dh.folder.downloadAll', $folder) }}"
+                                    class="dh-download-all-btn inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs font-semibold">
+                                    <i class="fa-solid fa-file-zipper text-sm"></i>
+                                    <span>Download all</span>
+                                    <i class="fa-solid fa-arrow-down text-[10px] opacity-75"></i>
+                                </a>
                             @endif
                         </div>
                     </div>
@@ -953,6 +471,18 @@
                                             <span>Folder information</span>
                                         </button>
 
+                                        <button
+                                            type="button"
+                                            class="dh-file-menu-item"
+                                            data-dh-star-toggle
+                                            data-item-type="folder"
+                                            data-item-id="{{ $sub->id }}"
+                                            data-item-name="{{ $sub->folder_name }}"
+                                            data-starred="{{ in_array($sub->id, $starredFolderIds ?? []) ? '1' : '0' }}">
+                                            <i class="{{ in_array($sub->id, $starredFolderIds ?? []) ? 'fa-solid' : 'fa-regular' }} fa-star w-4 text-amber-500"></i>
+                                            <span>{{ in_array($sub->id, $starredFolderIds ?? []) ? 'Remove from Starred' : 'Add to Starred' }}</span>
+                                        </button>
+
                                         <div class="my-1 border-t border-slate-100"></div>
 
                                         <button
@@ -1054,6 +584,18 @@
                                                     <i class="fa-solid fa-info w-4 text-slate-400"></i>
                                                     <span>Folder information</span>
                                                 </button>
+                                                
+                                                <button
+                                                    type="button"
+                                                    class="dh-file-menu-item"
+                                                    data-dh-star-toggle
+                                                    data-item-type="folder"
+                                                    data-item-id="{{ $sub->id }}"
+                                                    data-item-name="{{ $sub->folder_name }}"
+                                                    data-starred="{{ in_array($sub->id, $starredFolderIds ?? []) ? '1' : '0' }}">
+                                                    <i class="{{ in_array($sub->id, $starredFolderIds ?? []) ? 'fa-solid' : 'fa-regular' }} fa-star w-4 text-amber-500"></i>
+                                                    <span>{{ in_array($sub->id, $starredFolderIds ?? []) ? 'Remove from Starred' : 'Add to Starred' }}</span>
+                                                </button>
 
                                                 @if($isAdmin)
                                                 <div class="my-1 border-t border-slate-100"></div>
@@ -1096,7 +638,7 @@
                         <button type="button"
                             id="dh-toggle-file-selection"
                             class="inline-flex h-11 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50">
-                            {{-- <i class="fa-regular fa-square-check"></i> --}}
+                            <i class="fa-solid fa-arrow-pointer"></i>
                             <span>Select files</span>
                         </button>
                     </div>
@@ -1152,6 +694,7 @@
                             data-att-id="{{ $att->id }}"
                             data-rename-url="{{ route('dh.attachments.rename', $att) }}"
                             data-trash-url="{{ route('dh.attachments.trash', $att) }}"
+                            data-file-folder-id="{{ $folder->id }}"
                             data-move-url="{{ route('dh.attachments.move', $att) }}"
                             data-share-url="{{ route('dh.attachments.share', $att) }}"
                             data-download-url="{{ $downloadUrl }}"
@@ -1230,6 +773,18 @@
                                                 File information
                                             </button>
 
+                                            <button
+                                                type="button"
+                                                class="dh-file-menu-item"
+                                                data-dh-star-toggle
+                                                data-item-type="file"
+                                                data-item-id="{{ $att->id }}"
+                                                data-item-name="{{ $item['name'] }}"
+                                                data-starred="{{ in_array($att->id, $starredAttachmentIds ?? []) ? '1' : '0' }}">
+                                                <i class="{{ in_array($att->id, $starredAttachmentIds ?? []) ? 'fa-solid' : 'fa-regular' }} fa-star w-4 text-amber-500"></i>
+                                                <span>{{ in_array($att->id, $starredAttachmentIds ?? []) ? 'Remove from Starred' : 'Add to Starred' }}</span>
+                                            </button>
+
                                             @if($isAdmin)
                                             <div class="my-1 border-t border-slate-100"></div>
 
@@ -1291,6 +846,7 @@
                                     data-file-name="{{ strtolower($item['name']) }}"
                                     data-record-id="{{ $item['record_id'] }}"
                                     data-att-id="{{ $att->id }}"
+                                    data-file-folder-id="{{ $folder->id }}"
                                     data-rename-url="{{ route('dh.attachments.rename', $att) }}"
                                     data-trash-url="{{ route('dh.attachments.trash', $att) }}"
                                     data-move-url="{{ route('dh.attachments.move', $att) }}"
@@ -1375,6 +931,17 @@
                                                 @endif
                                                 <button type="button" class="dh-file-menu-item" data-file-info>
                                                     <i class="fa-solid fa-info w-4 text-slate-400"></i> File information
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    class="dh-file-menu-item"
+                                                    data-dh-star-toggle
+                                                    data-item-type="file"
+                                                    data-item-id="{{ $att->id }}"
+                                                    data-item-name="{{ $item['name'] }}"
+                                                    data-starred="{{ in_array($att->id, $starredAttachmentIds ?? []) ? '1' : '0' }}">
+                                                    <i class="{{ in_array($att->id, $starredAttachmentIds ?? []) ? 'fa-solid' : 'fa-regular' }} fa-star w-4 text-amber-500"></i>
+                                                    <span>{{ in_array($att->id, $starredAttachmentIds ?? []) ? 'Remove from Starred' : 'Add to Starred' }}</span>
                                                 </button>
                                                 @if($isAdmin)
                                                 <div class="my-1 border-t border-slate-100"></div>
@@ -2161,6 +1728,70 @@
         </form>
     </div>
 </div>
+
+{{-- Drag-and-Drop Move Confirmation Modal --}}
+<div id="dh-drag-move-confirm-modal"
+    class="fixed inset-0 z-[10000] hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm px-4 py-6">
+
+    <div class="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+
+        <div class="flex items-start gap-4 border-b border-slate-100 px-6 py-5">
+            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-600">
+                <i id="dh-drag-move-confirm-icon"
+                    class="fa-solid fa-folder-open text-xl"></i>
+            </div>
+
+            <div class="min-w-0 flex-1">
+                <h2 id="dh-drag-move-confirm-title"
+                    class="text-base font-semibold text-slate-900">
+                    Confirm Move
+                </h2>
+
+                <p id="dh-drag-move-confirm-description"
+                    class="mt-1 text-sm leading-6 text-slate-500">
+                    Are you sure you want to move this item?
+                </p>
+            </div>
+
+            <button type="button"
+                data-dh-drag-move-cancel
+                aria-label="Close confirmation"
+                class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-500 hover:bg-slate-50">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div class="px-6 py-4">
+            <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                    Destination
+                </p>
+
+                <p id="dh-drag-move-confirm-destination"
+                    class="mt-1 break-words text-sm font-semibold text-slate-800">
+                    —
+                </p>
+            </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 border-t border-slate-100 px-6 py-4">
+            <button type="button"
+                data-dh-drag-move-cancel
+                class="rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                Cancel
+            </button>
+
+            <button type="button"
+                id="dh-drag-move-confirm-button"
+                class="inline-flex items-center gap-2 rounded-full bg-sky-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-600">
+                <i class="fa-solid fa-arrow-right-arrow-left"></i>
+                Confirm Move
+            </button>
+        </div>
+
+    </div>
+</div>
+
 @endif
 
 {{-- hidden delete form --}}
@@ -2192,5 +1823,5 @@
     </script>
 @endif
 
-<script src="{{ asset('js/dh-show.js?v=4') }}"></script>
+<script src="{{ asset('js/dh-show.js?v=6') }}"></script>
 @endpush

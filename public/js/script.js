@@ -420,16 +420,31 @@ $(document).ready(function () {
         }
     });
 
+    // GTS Portal Login - Password visibility toggle
     const $passwordInput = $('#password');
-    const $eyeIcon = $('#eyeIcon');
+    const $togglePassword = $('#togglePassword');
 
-    $('#togglePassword').on('click', function () {
+    $togglePassword.on('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+
         const isPassword = $passwordInput.attr('type') === 'password';
 
         $passwordInput.attr('type', isPassword ? 'text' : 'password');
 
-        $eyeIcon.attr('data-lucide', isPassword ? 'eye-off' : 'eye');
-        lucide.createIcons(); // Re-render with new icon
+        $(this).attr(
+            'aria-label',
+            isPassword ? 'Hide password' : 'Show password'
+        );
+
+        $(this).attr('aria-pressed', isPassword ? 'true' : 'false');
+
+        $(this).find('i').attr(
+            'data-lucide',
+            isPassword ? 'eye-off' : 'eye'
+        );
+
+        lucide.createIcons();
     });
 
     // Back-to-top

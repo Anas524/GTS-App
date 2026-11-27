@@ -567,6 +567,49 @@ $(function () {
     initInvestmentLogic();
     loadGtsInvestments();
   }
+
+  // GTS Materials: Go to Top button
+  const $goToTop = $('#gtsMaterialGoToTop');
+
+  if ($goToTop.length) {
+    function updateGoToTopVisibility() {
+      const rowCount = $(`${MAT_ROOT} .header-row`).length;
+      const isLongPage = rowCount > 10;
+      const isScrolled = window.scrollY > 200;
+
+      if (isLongPage && isScrolled) {
+        $goToTop.css('display', 'flex');
+      } else {
+        $goToTop.hide();
+      }
+    }
+
+    $(window)
+      .off('scroll.gtsGoToTop resize.gtsGoToTop')
+      .on('scroll.gtsGoToTop resize.gtsGoToTop', updateGoToTopVisibility);
+
+    $goToTop
+      .off('click.gtsGoToTop')
+      .on('click.gtsGoToTop', function () {
+        window.scrollTo({
+          top: 0,
+          behavior: 'smooth'
+        });
+      });
+
+    // Recheck after rows load or change
+    const materialTable = document.querySelector(MAT_ROOT);
+    if (materialTable && !materialTable.__goToTopObserver) {
+      const observer = new MutationObserver(updateGoToTopVisibility);
+      observer.observe(materialTable, {
+        childList: true,
+        subtree: true
+      });
+      materialTable.__goToTopObserver = observer;
+    }
+
+    updateGoToTopVisibility();
+  }
 });
 
 function formatLongDate(iso) {
@@ -616,6 +659,7 @@ function initMaterialLogic() {
 
     // Clear all input fields
     $("#modalInvoiceDate").val("");
+    $("#modalSalesOrderProformaInvoice").val("");
     $("#modalInvoiceNo").val("");
     $("#modalSupplierName").val("");
     $("#modalDescription").val("");
@@ -639,6 +683,7 @@ function initMaterialLogic() {
 
     // Extract input values
     const rawDate = $modalInvoiceDate.val().trim();
+    const salesOrderProformaInvoice = $("#modalSalesOrderProformaInvoice").val().trim();
     const invoiceNo = $("#modalInvoiceNo").val().trim();
     const supplierName = $modalSupplierName.val().trim();
     const description = $modalDescription.val().trim();
@@ -647,12 +692,12 @@ function initMaterialLogic() {
     // Hide modal
     $("#addRowModal").addClass("hidden").removeClass("flex");
 
-    const COLS = IS_CLOSED ? 7 : 8; // header columns without Action vs with Action
+    const COLS = IS_CLOSED ? 8 : 9; // header columns without Action vs with Action
 
     const actionCellHtml = IS_CLOSED
-      ? '' // no action cell when closed
-      : `<td class="border p-2 text-center">
-          <div class="flex items-center justify-center gap-1">
+      ? ''
+      : `<td class="border p-2 text-center whitespace-nowrap">
+          <div class="flex items-center justify-center gap-1 flex-nowrap">
             <button class="materials-submit-btn bg-green-500 hover:bg-green-600 text-white px-2 py-1 rounded">Submit</button>
             <button class="remove-row bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded">Delete</button>
           </div>
@@ -674,6 +719,14 @@ function initMaterialLogic() {
                  class="mh-invoice-date w-full bg-transparent outline-none hidden"
                  value="${rawDateISO}"
                  ${IS_CLOSED ? 'disabled' : ''}>
+        </td>
+        
+        <td class="border p-2">
+            <input
+                type="text"
+                class="mh-sales-order-proforma-invoice w-full bg-transparent outline-none"
+                value="${escapeHtml(salesOrderProformaInvoice)}"
+                ${IS_CLOSED ? 'disabled' : ''}>
         </td>
     
         <td class="border p-2">
@@ -729,11 +782,11 @@ function initMaterialLogic() {
               <thead>
                 <tr>
                   <th class="border p-1 w-5">S.No</th>
-                  <th class="border p-1 w-64">Description</th>
+                  <th class="border p-1 w-72">Description</th>
                   <th class="border p-1 w-24">No. of Units</th>
-                  <th class="border p-1 w-40">Unit Material w/out VAT</th>
+                  <th class="border p-1 w-44">Unit Material w/out VAT</th>
                   <th class="border p-1 w-20">VAT 5%</th>
-                  <th class="border p-1 w-40">Total material buy</th>
+                  <th class="border p-1 w-44">Total material buy</th>
                   <th class="border p-1 w-32">Weight / ctn</th>
                   <th class="border p-1 w-24">No. of CTNS</th>
                   <th class="border p-1 w-32">Total Weight</th>
@@ -1041,6 +1094,7 @@ function initMaterialLogic() {
   $(document)
     .off('input.headerDirty change.headerDirty')
     .on('input.headerDirty change.headerDirty', `${MAT_ROOT} .header-row .mh-invoice-date,
+                                            ${MAT_ROOT} .header-row .mh-sales-order-proforma-invoice,
                                             ${MAT_ROOT} .header-row .mh-invoice-no,
                                             ${MAT_ROOT} .header-row .mh-supplier-name,
                                             ${MAT_ROOT} .header-row .mh-brief`, function () {
@@ -1118,6 +1172,7 @@ function initMaterialLogic() {
     // Build the payload
     const data = {
       invoice_date: invoiceDate,
+      sales_order_proforma_invoice: ($headerRow.find('.mh-sales-order-proforma-invoice').val() || '').trim(),
       invoice_no: invoiceNo,
       supplier_name: supplierName,
       brief_description: briefDescription,
@@ -1168,7 +1223,7 @@ function initMaterialLogic() {
 
         // 3) rebuild the full action button cluster (upload / view / delete)
         const fullActions = `
-        <div class="action-buttons flex justify-center gap-1">
+        <div class="action-buttons flex flex-nowrap items-center justify-center gap-1 whitespace-nowrap">
           ${createMaterialIcon('upload-btn', 'bi-cloud-arrow-up-fill', 'Upload Attachments',
           'bg-blue-500 hover:bg-blue-600 text-white', materialId)}
           ${createMaterialIcon('view-btn', 'bi-paperclip', 'View Attachments',
@@ -1228,12 +1283,14 @@ function initMaterialLogic() {
         parseFloat(String($headerRow.find('.header-total-material').text()).replace(/[^0-9.\-]/g, '')) || 0;
 
       const headerInvoiceDate = ($headerRow.find('.mh-invoice-date').val() || '').trim();
+      const headerSalesOrderProformaInvoice = ($headerRow.find('.mh-sales-order-proforma-invoice').val() || '').trim();
       const headerInvoiceNo = ($headerRow.find('.mh-invoice-no').val() || '').trim();
       const headerSupplier = ($headerRow.find('.mh-supplier-name').val() || '').trim();
       const headerBrief = ($headerRow.find('.mh-brief').val() || '').trim();
 
       const payload = {
         invoice_date: headerInvoiceDate,
+        sales_order_proforma_invoice: headerSalesOrderProformaInvoice,
         invoice_no: headerInvoiceNo,
         supplier_name: headerSupplier,
         brief_description: headerBrief,
@@ -2214,7 +2271,7 @@ function loadGtsMaterials() {
         return num(entry.shipping_cost) + num(entry.dgd) + num(entry.labour);
       })();
 
-      const COLS = IS_CLOSED ? 7 : 8;
+      const COLS = IS_CLOSED ? 8 : 9;
 
       const isoDate = entry.invoice_date ? String(entry.invoice_date).slice(0, 10) : '';
 
@@ -2230,6 +2287,14 @@ function loadGtsMaterials() {
               <input type="date"
                      class="mh-invoice-date w-full bg-transparent outline-none hidden"
                      value="${isoDate}" ${IS_CLOSED ? 'disabled' : ''}>
+            </td>
+
+            <td class="border p-2">
+                <input
+                    type="text"
+                    class="mh-sales-order-proforma-invoice w-full bg-transparent outline-none"
+                    value="${escapeHtml(entry.sales_order_proforma_invoice ?? '')}"
+                    ${IS_CLOSED ? 'disabled' : ''}>
             </td>
         
             <td class="border p-2">
@@ -2586,6 +2651,7 @@ function buildMaterialSnapshot($detailRow) {
     // header snapshot (so header edits trigger Update button)
     header: {
       invoice_date: t($headerRow.find('.mh-invoice-date').val()),
+      sales_order_proforma_invoice: t($headerRow.find('.mh-sales-order-proforma-invoice').val()),
       invoice_no: t($headerRow.find('.mh-invoice-no').val()),
       supplier_name: t($headerRow.find('.mh-supplier-name').val()),
       brief_description: t($headerRow.find('.mh-brief').val()),

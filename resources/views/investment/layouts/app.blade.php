@@ -109,7 +109,8 @@
     </header>
 
     <!-- MAIN -->
-    <main class="container mx-auto p-3 md:p-4 pb-28 md:pb-6">
+    <!--<main class="container mx-auto p-3 md:p-4 pb-28 md:pb-6">-->
+    <main class="w-full max-w-none mx-auto p-3 md:p-4 pb-28 md:pb-6">
         @yield('content')
     </main>
 

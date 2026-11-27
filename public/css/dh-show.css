@@ -1,0 +1,1003 @@
+#dh-show-root,
+#dh-show-root *,
+#dh-show-root *::before,
+#dh-show-root *::after {
+    box-sizing: border-box;
+}
+
+.dh-drop-target-active {
+    outline: 2px dashed #0284c7 !important;
+    outline-offset: 3px;
+    background-color: #f0f9ff !important;
+    border-color: #0284c7 !important;
+}
+
+.dh-folder-drop-target-active {
+    outline: 2px dashed #0284c7 !important;
+    outline-offset: 3px;
+    background-color: #f0f9ff !important;
+    border-color: #0284c7 !important;
+}
+
+/* ---------- Custom scrollbar (Chrome/Edge/Safari) ---------- */
+.dh-scroll::-webkit-scrollbar {
+    width: 10px;
+}
+
+.dh-scroll::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 999px;
+}
+
+.dh-scroll::-webkit-scrollbar-thumb {
+    background: rgba(56, 189, 248, 0.55);
+    /* sky-ish */
+    border-radius: 999px;
+    border: 2px solid rgba(2, 6, 23, 0.65);
+    /* blend with dark bg */
+}
+
+.dh-scroll::-webkit-scrollbar-thumb:hover {
+    background: rgba(56, 189, 248, 0.8);
+}
+
+/* ---------- Firefox scrollbar ---------- */
+.dh-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(56, 189, 248, 0.65) rgba(255, 255, 255, 0.06);
+}
+
+#dh-selected-list {
+    white-space: normal;
+}
+
+#dh-selected-list .file-name {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.dh-file-item .truncate {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#dh-viewer-side-list button {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+#dh-viewer-side-list button:focus {
+    outline: none !important;
+}
+
+#dh-viewer-side-list .dh-open {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+#dh-viewer-side-list .dh-open:focus {
+    outline: none !important;
+}
+
+.dh-drop-active {
+    position: relative;
+}
+
+.dh-drop-active::after {
+    content: "Drop files to upload";
+    position: absolute;
+    inset: 0;
+    background: rgba(14, 165, 233, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 600;
+    color: #0284c7;
+}
+.dh-zoom-img {
+    will-change: transform;
+}
+
+.dh-drive-file-card.dh-bulk-file-selected,
+#dh-list-wrap tr.dh-bulk-file-selected {
+    border-color: #0ea5e9 !important;
+    background-color: #f0f9ff !important;
+    box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.18);
+}
+
+/* Premium Document Hub breadcrumb */
+.dh-show-breadcrumb {
+    position: relative;
+    z-index: 2;
+    min-width: 0;
+    box-shadow:
+        0 4px 16px rgba(15, 23, 42, 0.035),
+        0 1px 2px rgba(15, 23, 42, 0.025);
+}
+
+.dh-breadcrumb-link {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.dh-breadcrumb-link:focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 2px;
+}
+
+.dh-breadcrumb-separator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: #cbd5e1;
+    font-size: 9px;
+}
+
+.dh-breadcrumb-current {
+    overflow-wrap: anywhere;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+@media (max-width: 640px) {
+    .dh-show-breadcrumb {
+        gap: 4px 2px;
+        padding: 10px;
+        border-radius: 16px;
+    }
+
+    .dh-breadcrumb-link,
+    .dh-breadcrumb-current {
+        padding: 7px 9px;
+        font-size: 11px;
+    }
+}
+
+.dh-drive-shell {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+}
+
+.dh-drive-shell > aside {
+    position: -webkit-sticky;
+    position: sticky;
+    top: 24px;
+    align-self: start;
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+}
+
+.dh-glass {
+    position: relative;
+    z-index: 1;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    box-shadow: 0 10px 35px rgba(15, 23, 42, 0.06);
+}
+
+.dh-drive-sidebar-link {
+    transition: background .2s ease,
+                color .2s ease,
+                border-color .2s ease,
+                box-shadow .2s ease;
+}
+
+.dh-drive-sidebar-link.active,
+.dh-drive-sidebar-link:hover {
+    background: linear-gradient(135deg, #0ea5e9, #0284c7);
+    color: #fff;
+    border-color: transparent;
+    box-shadow: 0 7px 18px rgba(14, 165, 233, .16);
+}
+
+.dh-drive-sidebar-link.active i,
+.dh-drive-sidebar-link:hover i {
+    color: #fff !important;
+}
+
+.dh-drive-file-card {
+    transition: box-shadow 0.2s ease, border-color 0.2s ease;
+    overflow: visible;
+    position: relative;
+    z-index: 1;
+}
+
+.dh-drive-file-card:hover {
+    transform: none !important;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+    border-color: rgba(56, 189, 248, 0.35);
+}
+
+.dh-drive-file-card.menu-open {
+    z-index: 120;
+}
+
+.dh-folder-title {
+    white-space: normal;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+
+.dh-drive-file-name {
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2 !important;
+    -webkit-box-orient: vertical !important;
+
+    overflow: hidden !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+}
+
+.dh-drive-file-name:hover {
+    position: relative;
+    z-index: 10;
+}
+
+.dh-drive-preview {
+    height: 180px;
+}
+
+.dh-drive-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.dh-drive-preview-icon {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 1rem;
+    background: linear-gradient(135deg, #f8fafc, #eef2ff);
+    color: #475569;
+    font-size: 2rem;
+}
+
+.dh-upload-queue {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    width: 360px;
+    max-width: calc(100vw - 24px);
+    z-index: 60;
+}
+
+/* Premium main folder header */
+.dh-main-header {
+    overflow: hidden;
+    background:
+        radial-gradient(ellipse at top right, rgba(224, 242, 254, 0.45), transparent 45%),
+        rgba(255, 255, 255, 0.94);
+}
+
+.dh-main-header-icon {
+    color: #0284c7;
+    border: 1px solid #bae6fd;
+    background: linear-gradient(145deg, #f0f9ff, #e0f2fe);
+    box-shadow: 0 5px 14px rgba(14, 165, 233, 0.08);
+}
+
+
+/* =========================================
+   Shared premium Grid / List controls
+   ========================================= */
+
+.dh-view-toggle-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    padding: 5px;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    background: #f1f5f9;
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.035);
+}
+
+.dh-view-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    border: 1px solid transparent;
+    border-radius: 13px;
+    color: #64748b;
+    background: transparent;
+    cursor: pointer;
+    transition: background .2s ease,
+                color .2s ease,
+                border-color .2s ease,
+                box-shadow .2s ease;
+}
+
+.dh-view-toggle-btn:hover {
+    color: #0369a1;
+    background: #ffffff;
+}
+
+.dh-view-toggle-btn.is-active {
+    color: #0284c7;
+    background: #ffffff;
+    border-color: #e2e8f0;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+.dh-view-toggle-btn:focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 2px;
+}
+
+
+
+.dh-view-toggle-btn:focus-visible,
+.dh-download-all-btn:focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 3px;
+}
+
+/* Download action */
+.dh-download-all-btn {
+    color: #fff;
+    background: linear-gradient(135deg, #0f172a, #334155);
+    border: 1px solid #334155;
+    box-shadow: 0 5px 14px rgba(15, 23, 42, 0.12);
+    text-decoration: none;
+    transition: transform .2s ease,
+                box-shadow .2s ease,
+                background .2s ease;
+}
+
+.dh-download-all-btn:hover {
+    color: #fff;
+    background: linear-gradient(135deg, #1e293b, #475569);
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.16);
+    transform: translateY(-1px);
+}
+
+.dh-file-menu-item {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 0 !important;
+    outline: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    border-radius: 12px;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 500;
+    color: #334155;
+    transition: background-color 0.18s ease, color 0.18s ease;
+    text-decoration: none !important;
+}
+
+.dh-file-menu-item:link,
+.dh-file-menu-item:visited,
+.dh-file-menu-item:hover,
+.dh-file-menu-item:active {
+    text-decoration: none !important;
+}
+
+.dh-file-menu-item * {
+    text-decoration: none !important;
+}
+
+.dh-file-menu-item:hover {
+    background: #f8fafc !important;
+    color: #0f172a;
+}
+
+.dh-file-menu-item.danger {
+    color: #e11d48;
+}
+
+.dh-file-menu-item.danger:hover {
+    background: #fff1f2 !important;
+    color: #be123c;
+}
+
+.dh-file-menu {
+    position: fixed;
+    top: 0;
+    left: 0;
+    min-width: 220px;
+    max-width: min(260px, calc(100vw - 20px));
+    max-height: min(360px, calc(100vh - 20px));
+    overflow-y: auto;
+    padding: 8px;
+    border-radius: 18px;
+    border: 1px solid #e2e8f0;
+    background: #fff;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.7) transparent;
+    z-index: 140;
+    overscroll-behavior: contain;
+}
+
+.dh-file-menu::-webkit-scrollbar {
+    width: 8px;
+}
+
+.dh-file-menu::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.7);
+    border-radius: 999px;
+}
+
+.dh-file-menu-anchor {
+    position: relative;
+    z-index: 130;
+}
+
+#dh-list-wrap {
+    isolation: isolate;
+    overflow: visible !important;
+}
+
+#dh-list-wrap,
+#dh-list-wrap table,
+#dh-list-wrap thead,
+#dh-list-wrap tbody,
+#dh-list-wrap tr,
+#dh-list-wrap td {
+    overflow: visible !important;
+}
+
+.dh-folder-row {
+    position: relative;
+    z-index: 1;
+}
+
+.dh-folder-row.menu-open-row {
+    z-index: 220;
+}
+
+.dh-list-action-cell {
+    position: relative;
+    overflow: visible !important;
+}
+
+.dh-list-action-anchor {
+    position: relative;
+    display: inline-block;
+    overflow: visible !important;
+    z-index: 130;
+}
+
+.dh-list-action-anchor.menu-open-anchor {
+    z-index: 240;
+}
+
+.dh-list-action-cell.menu-open-cell {
+    z-index: 230;
+}
+
+#dh-list-wrap .dh-folder-menu {
+    z-index: 260 !important;
+}
+
+#dh-list-wrap tbody tr {
+    position: relative;
+    z-index: 1;
+}
+
+#dh-list-wrap tbody tr.dh-list-row-menu-open {
+    z-index: 220;
+}
+
+.dh-list-action-cell.dh-menu-open-cell {
+    z-index: 230;
+}
+
+#dh-list-wrap .dh-file-menu {
+    z-index: 260 !important;
+}
+
+#dh-folders-list-wrap {
+    isolation: isolate;
+    overflow: visible !important;
+}
+
+#dh-folders-list-wrap,
+#dh-folders-list-wrap table,
+#dh-folders-list-wrap thead,
+#dh-folders-list-wrap tbody,
+#dh-folders-list-wrap tr,
+#dh-folders-list-wrap td {
+    overflow: visible !important;
+}
+
+#dh-folders-list-wrap tbody tr {
+    position: relative;
+    z-index: 1;
+}
+
+#dh-folders-list-wrap tbody tr.dh-list-row-menu-open {
+    z-index: 220;
+}
+
+#dh-folders-list-wrap .dh-list-action-cell.dh-menu-open-cell {
+    z-index: 230;
+}
+
+#dh-folders-list-wrap .dh-list-action-anchor.dh-menu-open-anchor {
+    z-index: 240;
+}
+
+#dh-folders-list-wrap .dh-file-menu {
+    z-index: 260 !important;
+}
+
+#dh-folders-box {
+    position: relative;
+    z-index: 1;
+}
+
+#dh-folders-box.dh-box-menu-open {
+    z-index: 300;
+}
+
+#dh-files-box {
+    position: relative;
+    z-index: 1;
+}
+
+.dh-move-tree-node {
+    border-radius: 16px;
+    border: 1px solid transparent;
+    transition: all 0.18s ease;
+}
+
+.dh-move-tree-node:hover {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+}
+
+.dh-move-tree-node.is-selected {
+    background: #e0f2fe;
+    border-color: #38bdf8;
+}
+
+.dh-move-tree-node.is-disabled {
+    opacity: 0.55;
+}
+
+.dh-move-tree-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    border-radius: 16px;
+}
+
+.dh-move-tree-btn:focus {
+    outline: none;
+}
+
+.dh-move-tree-left {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.dh-move-tree-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #0f172a;
+    line-height: 1.3;
+    word-break: break-word;
+}
+
+.dh-move-tree-meta {
+    font-size: 10px;
+    color: #64748b;
+    margin-top: 2px;
+}
+
+.dh-move-tree-children {
+    margin-left: 18px;
+    padding-left: 14px;
+    border-left: 1px dashed #cbd5e1;
+}
+
+.dh-move-tree-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    border: 1px solid #e2e8f0;
+    background: #fff;
+    color: #64748b;
+    flex-shrink: 0;
+}
+
+.dh-move-tree-toggle:hover {
+    background: #f8fafc;
+    color: #0f172a;
+}
+
+.dh-move-tree-spacer {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+}
+
+.dh-move-tree-check {
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: transparent;
+    background: #fff;
+}
+
+.dh-move-tree-node.is-selected .dh-move-tree-check {
+    border-color: #0ea5e9;
+    background: #0ea5e9;
+    color: #fff;
+}
+
+/* Prevent long content from forcing columns together */
+#dh-folders-list-wrap table,
+#dh-list-wrap table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+#dh-folders-list-wrap th,
+#dh-folders-list-wrap td,
+#dh-list-wrap th,
+#dh-list-wrap td {
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+}
+
+/* Keep dates and action buttons readable */
+#dh-folders-list-wrap td:nth-child(2),
+#dh-list-wrap td:nth-child(2) {
+    overflow-wrap: normal;
+}
+
+#dh-folders-list-wrap td:last-child,
+#dh-list-wrap td:last-child {
+    white-space: nowrap;
+}
+
+/* =========================================
+Premium file selection controls
+========================================= */
+
+#dh-toggle-file-selection,
+#dh-select-all-files,
+#dh-clear-selected-files,
+#dh-move-selected-files {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 10px 16px;
+    border-radius: 14px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+        background .2s ease,
+        color .2s ease,
+        border-color .2s ease,
+        box-shadow .2s ease,
+        transform .2s ease;
+}
+
+/* Select files / Cancel selection toggle */
+#dh-toggle-file-selection {
+    color: #0369a1;
+    background: linear-gradient(180deg, #ffffff, #f0f9ff);
+    border: 1px solid #bae6fd;
+    box-shadow: 0 4px 12px rgba(14, 165, 233, .08);
+}
+
+#dh-toggle-file-selection:hover {
+    color: #075985;
+    background: #e0f2fe;
+    border-color: #7dd3fc;
+    box-shadow: 0 7px 16px rgba(14, 165, 233, .12);
+    transform: translateY(-1px);
+}
+
+/* Select all */
+#dh-select-all-files {
+    color: #0369a1;
+    background: #ffffff;
+    border: 1px solid #bae6fd;
+}
+
+#dh-select-all-files:hover {
+    background: #e0f2fe;
+    border-color: #7dd3fc;
+}
+
+/* Clear selection */
+#dh-clear-selected-files {
+    color: #475569;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+}
+
+#dh-clear-selected-files:hover {
+    color: #0f172a;
+    background: #f1f5f9;
+    border-color: #94a3b8;
+}
+
+/* Move selected */
+#dh-move-selected-files {
+    color: #ffffff;
+    background: linear-gradient(135deg, #0284c7, #0369a1);
+    border: 1px solid #0369a1;
+    box-shadow: 0 5px 13px rgba(2, 132, 199, .18);
+}
+
+#dh-move-selected-files:not(:disabled):hover {
+    background: linear-gradient(135deg, #0369a1, #075985);
+    box-shadow: 0 8px 18px rgba(2, 132, 199, .22);
+    transform: translateY(-1px);
+}
+
+#dh-move-selected-files:disabled {
+    color: #ffffff;
+    background: #94a3b8;
+    border-color: #94a3b8;
+    box-shadow: none;
+    cursor: not-allowed;
+    opacity: .75;
+}
+
+/* Keyboard accessibility */
+#dh-toggle-file-selection:focus-visible,
+#dh-select-all-files:focus-visible,
+#dh-clear-selected-files:focus-visible,
+#dh-move-selected-files:focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 3px;
+}
+
+@media (max-width: 1023px) {
+    .dh-drive-shell {
+        grid-template-columns: 1fr;
+    }
+
+    .dh-drive-shell > aside {
+        position: static;
+        top: auto;
+        max-height: none;
+        overflow: visible;
+    }
+}
+
+@media (max-width: 768px) {
+    .dh-file-menu {
+        min-width: 190px;
+        max-width: calc(100vw - 16px);
+        max-height: calc(100vh - 16px);
+        border-radius: 16px;
+    }
+}
+
+@media (max-width: 640px) {
+    .dh-upload-queue {
+        right: 12px;
+        bottom: 12px;
+        width: calc(100vw - 24px);
+    }
+
+    .dh-main-header {
+        border-radius: 22px;
+    }
+
+    .dh-main-header-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 14px;
+    }
+
+    .dh-download-all-btn {
+        flex: 1 1 auto;
+    }
+
+    /* Mobile tables: scroll without expanding the page */
+    #dh-folders-list-wrap,
+    #dh-list-wrap {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    #dh-folders-list-wrap:not(.hidden),
+    #dh-list-wrap:not(.hidden) {
+        display: block;
+        overflow-x: auto !important;
+        overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
+        scrollbar-color: #cbd5e1 transparent;
+        border-radius: 16px;
+    }
+
+    #dh-folders-list-wrap table,
+    #dh-list-wrap table {
+        width: 620px !important;
+        min-width: 620px !important;
+        max-width: none;
+        table-layout: fixed;
+    }
+
+    #dh-folders-list-wrap th,
+    #dh-list-wrap th {
+        padding: 12px 14px;
+        font-size: 11px;
+        white-space: nowrap;
+    }
+
+    #dh-folders-list-wrap td,
+    #dh-list-wrap td {
+        padding: 12px 14px;
+        font-size: 11px;
+        vertical-align: top;
+    }
+
+    #dh-folders-list-wrap td:nth-child(1),
+    #dh-list-wrap td:nth-child(1) {
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    #dh-folders-list-wrap td:nth-child(2),
+    #dh-list-wrap td:nth-child(2) {
+        white-space: nowrap;
+    }
+
+    #dh-toggle-file-selection,
+    #dh-select-all-files,
+    #dh-clear-selected-files,
+    #dh-move-selected-files {
+        min-height: 40px;
+        padding: 10px 12px;
+        border-radius: 12px;
+        font-size: 11px;
+    }
+
+    #dh-bulk-file-toolbar {
+        padding: 12px;
+        gap: 12px;
+    }
+
+    #dh-bulk-file-toolbar > div:last-child {
+        display: flex;
+        flex-wrap: wrap;
+        width: 100%;
+        gap: 8px;
+    }
+    
+    /* Keep all main content inside the mobile viewport */
+    #dh-show-root,
+    .dh-drive-shell,
+    .dh-drive-shell > aside,
+    #dh-main-drop-area,
+    .dh-main-header,
+    .dh-show-breadcrumb {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    .dh-main-header > div,
+    .dh-main-header > div > div {
+        min-width: 0;
+    }
+
+    .dh-main-header h2,
+    .dh-main-header p {
+        max-width: 100%;
+        overflow-wrap: anywhere;
+    }
+
+    .dh-main-header-actions {
+        display: flex;
+        flex-wrap: wrap;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        gap: 10px;
+    }
+
+    .dh-view-toggle-group {
+        flex: 0 0 auto;
+    }
+
+    .dh-download-all-btn {
+        flex: 1 1 150px;
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .dh-breadcrumb-link,
+    .dh-breadcrumb-current {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .dh-drive-shell > aside {
+        overflow-wrap: anywhere;
+    }
+
+    .dh-drive-shell > aside button,
+    .dh-drive-shell > aside a {
+        max-width: 100%;
+    }
+
+    .dh-view-toggle-group {
+        padding: 4px;
+        gap: 3px;
+        border-radius: 15px;
+    }
+    
+    .dh-view-toggle-btn {
+        width: 38px;
+        height: 38px;
+        border-radius: 11px;
+    }
+}
+
+/* Respect reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+    .dh-breadcrumb-link,
+    .dh-view-toggle-btn,
+    .dh-download-all-btn,
+    #dh-toggle-file-selection,
+    #dh-select-all-files,
+    #dh-clear-selected-files,
+    #dh-move-selected-files {
+        transition: none;
+    }
+
+    .dh-download-all-btn:hover,
+    #dh-toggle-file-selection:hover,
+    #dh-move-selected-files:not(:disabled):hover {
+        transform: none;
+    }
+}

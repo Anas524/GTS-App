@@ -996,3 +996,32 @@ html.is-cycle-closed table {
     background: #dc2626;
     border-color: #dc2626;
 }
+
+#sheet-gts-material table thead {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+}
+
+#sheet-gts-material table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background-color: #1f2937 !important;
+    color: #ffffff !important;
+    border-color: #4b5563;
+}
+
+/* Keep the expanded detail header in normal document flow */
+#sheet-gts-material .detail-row table thead {
+    position: static !important;
+}
+
+#sheet-gts-material .detail-row table thead th {
+    position: static !important;
+    top: auto !important;
+    z-index: auto !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    border-color: #d1d5db !important;
+}

@@ -1,0 +1,13 @@
+{
+    "name": "gts/excel-export",
+    "description": "Isolated Excel export dependencies for GTS Logistics",
+    "require": {
+        "phpoffice/phpspreadsheet": "5.12.0"
+    },
+    "config": {
+        "platform": {
+            "php": "8.3.37"
+        },
+        "platform-check": true
+    }
+}

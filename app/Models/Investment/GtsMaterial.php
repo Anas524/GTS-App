@@ -12,6 +12,7 @@ class GtsMaterial extends Model
     protected $fillable = [
         'cycle_id',
         'invoice_date',
+        'sales_order_proforma_invoice',
         'invoice_no',
         'supplier_name',
         'brief_description',

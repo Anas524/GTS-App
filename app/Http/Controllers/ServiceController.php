@@ -166,23 +166,80 @@ class ServiceController extends Controller
                 'image' =>
                 'images/services/air-freight.webp',
 
-                'video' =>
-                'https://www.vecteezy.com/video/7658090-uploading-cargo-onboard-the-aircraft',
+                'video' => 'https://www.pexels.com/download/video/6618337/',
 
                 'alt' => 'International air freight and cargo shipping services',
 
                 'description' =>
                 'Fast international air freight and air cargo services with reliable delivery, customs support, and global logistics coverage.',
 
-                'features' => [
+                'full_description' =>
+                'Fast international air freight and air cargo services with reliable delivery, customs support, and global logistics coverage. Our air freight services support express cargo delivery, priority air shipping, and time-sensitive freight requirements.',
 
-                    'Express Cargo Delivery',
-                    'Airport Customs Support',
-                    'Priority Air Shipping',
-                    'Worldwide Air Cargo',
-                    'Time-Sensitive Freight',
-                    'Secure Air Logistics'
-                ]
+                'marquee' => [
+                    [
+                        'icon' => 'fa-solid fa-plane',
+                        'text' => 'Air Freight'
+                    ],
+                    [
+                        'icon' => 'fa-solid fa-box',
+                        'text' => 'Express Cargo'
+                    ],
+                    [
+                        'icon' => 'fa-solid fa-clock',
+                        'text' => 'Priority Shipping'
+                    ],
+                    [
+                        'icon' => 'fa-solid fa-earth-americas',
+                        'text' => 'Worldwide Air Cargo'
+                    ],
+                    [
+                        'icon' => 'fa-solid fa-shield-halved',
+                        'text' => 'Secure Logistics'
+                    ],
+                ],
+
+                'why_choose' => [
+                    [
+                        'icon' => 'fa-solid fa-plane',
+                        'title' => 'Priority Air Shipping',
+                        'desc' => 'Air freight services for express and time-sensitive cargo requirements.'
+                    ],
+                    [
+                        'icon' => 'fa-solid fa-clock',
+                        'title' => 'Time-Sensitive Freight',
+                        'desc' => 'Air cargo solutions designed for shipments with time-sensitive delivery requirements.'
+                    ],
+                    [
+                        'icon' => 'fa-solid fa-box',
+                        'title' => 'Secure Cargo Handling',
+                        'desc' => 'Secure handling of cargo throughout the air freight process.'
+                    ],
+                    [
+                        'icon' => 'fa-solid fa-earth-americas',
+                        'title' => 'Worldwide Air Cargo',
+                        'desc' => 'Air freight support for international shipping requirements.'
+                    ],
+                ],
+
+                'faq' => [
+                    [
+                        'question' => 'What air freight services do you provide?',
+                        'answer' => 'Our listed services include express cargo delivery, priority air shipping, worldwide air cargo, and time-sensitive freight.'
+                    ],
+                    [
+                        'question' => 'Do you provide airport customs support?',
+                        'answer' => 'Airport customs support is included among the services listed for air freight.'
+                    ],
+                    [
+                        'question' => 'Can I enquire about time-sensitive shipments?',
+                        'answer' => 'Yes. Contact GTS Logistics with your shipment details and delivery requirements to discuss the available service options.'
+                    ],
+                    [
+                        'question' => 'How can I request an air freight quotation?',
+                        'answer' => 'Use the Get Quote button to submit your shipment requirements for a quotation.'
+                    ],
+                ],
             ],
 
             'sea-freight' => [
@@ -195,8 +252,7 @@ class ServiceController extends Controller
                 'image' =>
                 'images/services/sea-freight.webp',
 
-                'video' =>
-                'https://videos.pexels.com/video-files/854118/854118-hd_1920_1080_25fps.mp4',
+                'video' => 'https://www.pexels.com/download/video/6618337/',
 
                 'alt' => 'Global sea freight container shipping logistics solutions',
 
@@ -224,8 +280,7 @@ class ServiceController extends Controller
                 'image' =>
                 'images/services/last-mile-delivery.webp',
 
-                'video' =>
-                'https://videos.pexels.com/video-files/4246205/4246205-hd_1920_1080_25fps.mp4',
+                'video' => 'https://www.pexels.com/download/video/6618337/',
 
                 'alt' => 'Fast last mile delivery and shipment distribution services',
 
@@ -253,8 +308,7 @@ class ServiceController extends Controller
                 'image' =>
                 'images/services/warehousing-storage.webp',
 
-                'video' =>
-                'https://videos.pexels.com/video-files/7578552/7578552-hd_1920_1080_25fps.mp4',
+                'video' => 'https://www.pexels.com/download/video/6618337/',
 
                 'alt' => 'Modern warehousing and inventory storage logistics solutions',
 
@@ -282,8 +336,7 @@ class ServiceController extends Controller
                 'image' =>
                 'images/services/amazon-fba.webp',
 
-                'video' =>
-                'https://videos.pexels.com/video-files/5077069/5077069-hd_1920_1080_25fps.mp4',
+                'video' => 'https://www.pexels.com/download/video/6618337/',
 
                 'alt' => 'Amazon FBA preparation and labeling logistics services',
 
@@ -311,8 +364,7 @@ class ServiceController extends Controller
                 'image' =>
                 'images/services/cod-services.webp',
 
-                'video' =>
-                'https://videos.pexels.com/video-files/4246266/4246266-hd_1920_1080_25fps.mp4',
+                'video' => 'https://www.pexels.com/download/video/6618337/',
 
                 'alt' => 'Cash on delivery COD logistics and shipment services',
 
@@ -340,8 +392,7 @@ class ServiceController extends Controller
                 'image' =>
                 'images/services/customs-clearance.webp',
 
-                'video' =>
-                'https://videos.pexels.com/video-files/5532775/5532775-hd_1920_1080_25fps.mp4',
+                'video' => 'https://www.pexels.com/download/video/6618337/',
 
                 'alt' => 'International customs clearance and cargo documentation services',
 
@@ -369,8 +420,7 @@ class ServiceController extends Controller
                 'image' =>
                 'images/services/ecommerce-fulfillment.webp',
 
-                'video' =>
-                'https://videos.pexels.com/video-files/5077078/5077078-hd_1920_1080_25fps.mp4',
+                'video' => 'https://www.pexels.com/download/video/6618337/',
 
                 'alt' => 'Ecommerce fulfillment and order processing logistics services',
 
@@ -398,8 +448,7 @@ class ServiceController extends Controller
                 'image' =>
                 'images/services/international-shipping.webp',
 
-                'video' =>
-                'https://videos.pexels.com/video-files/4488769/4488769-hd_1920_1080_25fps.mp4',
+                'video' => 'https://www.pexels.com/download/video/6618337/',
 
                 'alt' => 'International and domestic cargo shipping logistics services',
 
@@ -423,6 +472,71 @@ class ServiceController extends Controller
         }
 
         $service = $services[$slug];
+
+        /*
+        |--------------------------------------------------------------------------
+        | Default Service Content
+        |--------------------------------------------------------------------------
+        | Ensures every service has the arrays required by service-detail.blade.php.
+        */
+
+        $service['subtitle'] = $service['subtitle']
+            ?? 'Reliable logistics solutions tailored to your business.';
+
+        $service['full_description'] = $service['full_description']
+            ?? $service['description'];
+
+        $service['features'] = $service['features'] ?? [];
+
+        $service['marquee'] = $service['marquee'] ?? array_map(
+            fn($feature) => [
+                'icon' => 'fa-solid fa-box',
+                'text' => $feature,
+            ],
+            $service['features']
+        );
+
+        $service['why_choose'] = $service['why_choose'] ?? [
+            [
+                'icon' => 'fa-solid fa-shield-halved',
+                'title' => 'Reliable Service',
+                'desc' => 'Professional handling and dependable logistics support for your business.',
+            ],
+            [
+                'icon' => 'fa-solid fa-earth-americas',
+                'title' => 'Global Reach',
+                'desc' => 'Logistics solutions designed to support your shipping and distribution requirements.',
+            ],
+            [
+                'icon' => 'fa-solid fa-clock',
+                'title' => 'Efficient Operations',
+                'desc' => 'Organized logistics processes designed to support efficient shipment handling.',
+            ],
+            [
+                'icon' => 'fa-solid fa-headset',
+                'title' => 'Customer Support',
+                'desc' => 'Assistance with service enquiries and your logistics requirements.',
+            ],
+        ];
+
+        $service['faq'] = $service['faq'] ?? [
+            [
+                'question' => 'What does ' . $service['title'] . ' include?',
+                'answer' => $service['description'],
+            ],
+            [
+                'question' => 'How can I request this service?',
+                'answer' => 'Contact GTS Logistics with your shipment details and requirements to discuss the appropriate service options.',
+            ],
+            [
+                'question' => 'Can I request a quotation?',
+                'answer' => 'Yes. Use the Get Quote button to submit your requirements for a quotation.',
+            ],
+            [
+                'question' => 'How can I contact GTS Logistics?',
+                'answer' => 'Visit the contact section on our website to enquire about this service and discuss your logistics needs.',
+            ],
+        ];
 
         return view('service-detail', compact('service'));
     }

@@ -26,11 +26,20 @@
 
   </div>
 
-  <!-- Add Row Button -->
-  <button id="addRowBtn"
-    class="mb-4 px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 transition">
-    + Add Row
-  </button>
+  <div class="flex flex-wrap items-center gap-3 mb-4">
+
+      <button id="addRowBtn"
+          class="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 transition">
+          + Add Row
+      </button>
+
+      <a href="{{ route('investment.gts.materials.export', request()->query()) }}"
+        class="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition">
+          <i class="bi bi-file-earmark-excel"></i>
+          Export Excel
+      </a>
+
+  </div>
 
   <div class="flex flex-wrap gap-4 mb-5 items-end">
 
@@ -108,26 +117,29 @@
 
   <!-- Material Table -->
   <h2 class="text-lg font-semibold mt-8 mb-2">Material Entries</h2>
-  <div class="overflow-x-auto">
-    <table class="min-w-full border border-gray-300 bg-white">
-      <thead class="bg-black text-white">
-        <tr>
-          <th class="border p-2 w-[60px]">S.No</th>
-          <th class="border p-2 w-[180px]">Invoice Date</th>
-          <th class="border p-2 w-[180px]">Invoice No</th>
-          <th class="border p-2 w-[300px]">Supplier Name</th>
-          <th class="border p-2 w-[400px]">Brief Description</th>
-          <th class="border p-2 w-[140px]">Total Material</th>
-          <th class="border p-2 w-[140px]">Total Shipping Cost</th>
-          @unless ($isClosed)
-          <th class="border p-2 w-[120px] action-col" data-col="action">Action</th>
-          @endunless
-        </tr>
-      </thead>
-      <tbody id="materialTableBody">
-        <!-- Rows will be dynamically inserted -->
-      </tbody>
-    </table>
+
+  <div class="w-full overflow-x-visible">
+      <table class="w-full table-fixed border border-gray-300 bg-white">
+          <thead>
+              <tr>
+                  <th class="border p-2 w-[4%]">S.No</th>
+                  <th class="border p-2 w-[10%]">Invoice Date</th>
+                  <th class="border p-2 w-[16%]">Sales Order / Proforma Invoice</th>
+                  <th class="border p-2 w-[14%]">Invoice No</th>
+                  <th class="border p-2 w-[14%]">Supplier Name</th>
+                  <th class="border p-2 w-[14%]">Brief Description</th>
+                  <th class="border p-2 w-[10%]">Total Material</th>
+                  <th class="border p-2 w-[8%]">Total Shipping Cost</th>
+                  @unless ($isClosed)
+                      <th class="border p-2 w-[10%] action-col" data-col="action">Action</th>
+                  @endunless
+              </tr>
+          </thead>
+
+          <tbody id="materialTableBody">
+              <!-- Rows will be dynamically inserted -->
+          </tbody>
+      </table>
   </div>
 
   <template id="itemRowTemplate">
@@ -135,7 +147,7 @@
       <td class="border p-1 text-center w-5">__SNO__</td>
 
       <!-- Description -->
-      <td class="border p-1 w-64 relative">
+      <td class="border p-1 w-72 relative">
         <textarea
           placeholder="Description"
           data-field="description"
@@ -204,10 +216,14 @@
       <!-- Total Weight (calculated) -->
       <td class="border p-1 total-weight w-32">0</td>
 
-      <td class="border p-1 text-center">
-        <button class="delete-item-btn text-red-500 hover:text-red-700">
-          &times;
-        </button>
+      <td class="border p-1 text-center"
+          style="width: 44px; min-width: 44px; white-space: nowrap;">
+          <button
+              type="button"
+              class="delete-item-btn text-red-500 hover:text-red-700"
+              title="Remove item">
+              &times;
+          </button>
       </td>
     </tr>
   </template>
@@ -221,6 +237,10 @@
           <div>
             <label class="block text-sm font-medium mb-1">Invoice Date</label>
             <input id="modalInvoiceDate" name="invoice_date" type="date" placeholder="e.g., 28 June 2025" class="w-full border border-gray-300 rounded px-3 py-2" required />
+          </div>
+          <div>
+              <label class="block text-sm font-medium mb-1">Sales Order / Proforma Invoice</label>
+              <input id="modalSalesOrderProformaInvoice" name="sales_order_proforma_invoice" type="text" placeholder="Enter Sales Order / Proforma Invoice" class="w-full border border-gray-300 rounded px-3 py-2" />
           </div>
           <div>
             <label class="block text-sm font-medium mb-1">Invoice No</label>
@@ -449,3 +469,19 @@
     </div>
   </div>
 </div>
+
+<button
+    id="gtsMaterialGoToTop"
+    type="button"
+    aria-label="Go to top"
+    title="Go to top"
+    style="display:none;"
+    class="fixed bottom-24 right-6 z-50 h-12 w-12 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg transition hover:bg-blue-700">
+    <svg xmlns="http://www.w3.org/2000/svg"
+         width="22" height="22" viewBox="0 0 24 24"
+         fill="none" stroke="currentColor" stroke-width="2.5"
+         stroke-linecap="round" stroke-linejoin="round"
+         aria-hidden="true">
+        <path d="m18 15-6-6-6 6"></path>
+    </svg>
+</button>

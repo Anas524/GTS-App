@@ -31,7 +31,7 @@
             </h1>
 
             <p class="text-base md:text-lg text-slate-200 max-w-3xl mx-auto font-normal leading-relaxed mb-10" data-aos="fade-up" data-aos-delay="200">
-                {{ $service['description'] ?? $service['description'] }}
+                {{ $service['description'] ?? '' }}
             </p>
 
             <div class="flex flex-col sm:flex-row gap-4 justify-center" data-aos="fade-up" data-aos-delay="400">
@@ -148,7 +148,7 @@
                 <div class="relative" data-aos="fade-left">
                     <div class="relative rounded-3xl overflow-hidden shadow-2xl">
                         <img src="{{ asset($service['image']) }}">
-                        <div class="absolute inset-0 bg-gradient-to-tr from-[#01569F] to-transparent"></div>
+                        <div class="absolute inset-0"></div>
                     </div>
 
                     <!-- Floating Stats Card -->

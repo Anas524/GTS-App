@@ -40,9 +40,11 @@
           <div class="modern-input-group" style="position:relative;">
               <label for="password"><i data-lucide="lock" style="width:20px;height:20px;"></i></label>
               <input type="password" name="password" id="password" placeholder="Password" required>
-              <span id="togglePassword" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);cursor:pointer;">
-                  <i data-lucide="eye" id="eyeIcon" style="width:20px;height:20px;color:gray"></i>
-              </span>
+              <button type="button" id="togglePassword" aria-label="Show password" aria-pressed="false"
+                style="position:absolute; right:10px; top:50%; transform:translateY(-50%); cursor:pointer; border:none; background:transparent; padding:5px; display:flex; align-items:center; justify-content:center; z-index:2;">
+                <i data-lucide="eye" id="eyeIcon"
+                style="width:20px;height:20px;color:gray"></i>
+              </button>
           </div>
           <button type="submit" class="modern-login-btn" id="loginSubmitBtn">Login</button>
           <span class="loader" id="loginLoader" style="display:none;"></span>
