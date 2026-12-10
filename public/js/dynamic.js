@@ -490,8 +490,13 @@ window.fetchAndUpdateMaterialTotals = (function () {
     const shipping = Number(t?.shipping) || 0;
     const investment = Number(t?.investment) || Number(window.sheetTotals?.investment) || 0;
 
-    $('#gtsMaterialTotal').text(fmt(material));
-    $('#gtsShippingTotal').text(fmt(shipping));
+    if (hasActiveMaterialFilters()) {
+        updateFilteredMaterialSummary();
+    } else {
+        $('#gtsMaterialTotal').text(fmt(material));
+        $('#gtsShippingTotal').text(fmt(shipping));
+    }
+
     $('#totalInvestmentAmount-material').text(fmt(investment));
 
     window.sheetTotals = { material, shipping, investment };
@@ -1691,6 +1696,82 @@ function initMaterialLogic() {
       minimumResultsForSearch: 8
     });
   }
+
+  // =====================================================
+  // EXPORT ONLY VISIBLE GTS MATERIAL ROWS
+  // =====================================================
+
+  $(document)
+      .off('click.gtsMaterialsExport', '#exportGtsMaterialsExcel')
+      .on('click.gtsMaterialsExport', '#exportGtsMaterialsExcel', function () {
+
+          const $button = $(this);
+
+          // Collect visible rows in their current displayed order.
+          const materialIds = [];
+
+          let hasUnsavedRows = false;
+
+          $('#materialTableBody .header-row:visible').each(function () {
+
+              const id = $(this).attr('data-id');
+
+              // New rows without database IDs cannot be exported yet.
+              if (!id || !/^\d+$/.test(id)) {
+                  hasUnsavedRows = true;
+                  return false;
+              }
+
+              materialIds.push(id);
+          });
+
+          if (hasUnsavedRows) {
+              alert('Please save newly added material rows before exporting.');
+              return;
+          }
+
+          if (!materialIds.length) {
+              alert('There are no visible material rows to export.');
+              return;
+          }
+
+          const csrfToken =
+              document.querySelector('meta[name="csrf-token"]')?.content;
+
+          if (!csrfToken) {
+              alert('Security token is missing. Please refresh the page.');
+              return;
+          }
+
+          // Build a POST form so the browser downloads the Excel file directly.
+          const form = document.createElement('form');
+
+          form.method = 'POST';
+          form.action = $button.attr('data-export-url');
+          form.style.display = 'none';
+
+          const tokenInput = document.createElement('input');
+          tokenInput.type = 'hidden';
+          tokenInput.name = '_token';
+          tokenInput.value = csrfToken;
+
+          form.appendChild(tokenInput);
+
+          materialIds.forEach(function (id) {
+
+              const input = document.createElement('input');
+
+              input.type = 'hidden';
+              input.name = 'material_ids[]';
+              input.value = id;
+
+              form.appendChild(input);
+          });
+
+          document.body.appendChild(form);
+          form.submit();
+          form.remove();
+      });
 }
 
 $(document).ready(function () {
@@ -2196,6 +2277,43 @@ function applyMaterialFilters() {
         .text(visibleSerial++);
     }
   });
+
+  // Refresh summary cards using visible rows
+  updateFilteredMaterialSummary();
+}
+
+function updateFilteredMaterialSummary() {
+    const num = (value) =>
+        Number(String(value ?? 0).replace(/[^0-9.\-]/g, '')) || 0;
+
+    let totalMaterial = 0;
+    let totalShipping = 0;
+
+    // Calculate totals from currently visible material rows only
+    $('#materialTableBody .header-row:visible').each(function () {
+        const $row = $(this);
+
+        totalMaterial += num(
+            $row.find('.header-total-material').text()
+        );
+
+        totalShipping += num(
+            $row.find('.header-total-shipping').text()
+        );
+    });
+
+    // Update only the two Material Summary cards
+    $('#gtsMaterialTotal').text(window.gtsFmt.aed(totalMaterial));
+    $('#gtsShippingTotal').text(window.gtsFmt.aed(totalShipping));
+}
+
+function hasActiveMaterialFilters() {
+    return (
+        ($('#materialSearch').val() || '').trim() !== '' ||
+        ($('#supplierFilter').val() || '').trim() !== '' ||
+        ($('#materialFromMonth').val() || '').trim() !== '' ||
+        ($('#materialToMonth').val() || '').trim() !== ''
+    );
 }
 
 function loadGtsMaterials() {

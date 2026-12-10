@@ -71,10 +71,10 @@
               </div>
             </th>
             <th>
-              <input type="text" class="column-filter w-full px-2 py-1 border border-gray-300 rounded text-sm" placeholder="Filter..." />
+              <input type="text" class="column-filter w-full px-2 py-1 border border-gray-300 rounded text-sm" data-index="2" placeholder="Filter..." />
             </th>
             <th>
-              <input type="text" class="column-filter w-full px-2 py-1 border border-gray-300 rounded text-sm" placeholder="Filter..." />
+              <input type="text" class="column-filter w-full px-2 py-1 border border-gray-300 rounded text-sm" data-index="3" placeholder="Filter..." />
             </th>
             <th></th>
           </tr>

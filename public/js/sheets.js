@@ -474,6 +474,92 @@ function onSheetChange(name) {
     // US CLIENT PAYMENT JS
     // =======================
 
+    // ---------- US / SQ: combined filters and visible totals ----------
+
+    function applyClientPaymentFilters(type) {
+        const config = type === 'us'
+            ? {
+                body: '#us-client-body',
+                wrapper: '.us-client-wrapper',
+                from: '#usDateFilterFrom',
+                to: '#usDateFilterTo',
+                total: '#us-total-amount'
+            }
+            : {
+                body: '#sq-client-body',
+                wrapper: '.sq-client-wrapper',
+                from: '#sqDateFilterFrom',
+                to: '#sqDateFilterTo',
+                total: '#sq-total-amount'
+            };
+
+        const from = $(config.from).val() || '';
+        const to = $(config.to).val() || '';
+
+        // Read only the filters belonging to this sheet
+        const filters = [];
+
+        $(`${config.wrapper} .column-filter`).each(function () {
+            const index = Number($(this).data('index'));
+            const value = String($(this).val() || '').trim().toLowerCase();
+
+            if (value && Number.isInteger(index)) {
+                filters.push({ index, value });
+            }
+        });
+
+        let visibleTotal = 0;
+
+        $(config.body).children('tr[data-id]').each(function () {
+            const $row = $(this);
+            const rowDate = String($row.attr('data-date') || '').slice(0, 10);
+
+            // Date range condition
+            let matches = true;
+
+            if (from && (!rowDate || rowDate < from)) {
+                matches = false;
+            }
+
+            if (to && (!rowDate || rowDate > to)) {
+                matches = false;
+            }
+
+            // Column filter conditions
+            if (matches) {
+                const cells = $row.children('td');
+
+                matches = filters.every(filter => {
+                    return String(cells.eq(filter.index).text() || '')
+                        .toLowerCase()
+                        .includes(filter.value);
+                });
+            }
+
+            $row.toggle(matches);
+
+            // Add amount only when the row matches every active filter
+            if (matches) {
+                const amountText = $row.children('td').eq(2).text();
+
+                const amount = parseFloat(
+                    amountText.replace(/[^0-9.-]/g, '')
+                ) || 0;
+
+                visibleTotal += amount;
+            }
+        });
+
+        // Update only the visible total card.
+        // Do not change window.usTotal / window.sqTotal or localStorage.
+        $(config.total).text(
+            'AED ' + visibleTotal.toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            })
+        );
+    }
+
     $(document).on('click', '.delete-us-btn', function () {
         const id = $(this).data('id');
         $('#usDeleteId').val(id);
@@ -566,70 +652,66 @@ function onSheetChange(name) {
         }
     });
 
-    // Show popup
-    $('#usDateFilterInput').on('click', function () {
-        const $popup = $('#usDateFilterPopup');
-        const inputRect = this.getBoundingClientRect();
-        const spaceBelow = window.innerHeight - inputRect.bottom;
-        const spaceAbove = inputRect.top;
+    // US date filter — delegated handlers work with dynamically rendered sheets
+    $(document)
+        .off('click.usDatePopup')
+        .on('click.usDatePopup', '#usDateFilterInput', function (e) {
+            e.stopPropagation();
 
-        // Show popup and decide direction
-        $popup.removeClass('top-full bottom-full mt-1 mb-1');
+            const $popup = $('#usDateFilterPopup');
+            const inputRect = this.getBoundingClientRect();
+            const spaceBelow = window.innerHeight - inputRect.bottom;
+            const spaceAbove = inputRect.top;
 
-        if (spaceBelow < 260 && spaceAbove > 260) {
-            $popup.addClass('bottom-full mb-1'); // show above
-        } else {
-            $popup.addClass('top-full mt-1'); // show below
-        }
+            $popup.removeClass('top-full bottom-full mt-1 mb-1');
 
-        $popup.removeClass('hidden');
-    });
-
-    // Hide popup when clicking outside
-    $(document).on('click', function (e) {
-        if (!$(e.target).closest('#usDateFilterPopup, #usDateFilterInput').length) {
-            $('#usDateFilterPopup').addClass('hidden');
-        }
-    });
-
-    // Apply filter
-    $('#applyUsDateFilterBtn').on('click', function () {
-        const from = $('#usDateFilterFrom').val();
-        const to = $('#usDateFilterTo').val();
-
-        if (!from || !to) {
-            alert("Please select both dates.");
-            return;
-        }
-
-        const fromDate = new Date(from);
-        const toDate = new Date(to);
-        toDate.setHours(23, 59, 59, 999); // Include full day
-
-        $('#us-client-body tr').each(function () {
-            // Use raw data-date from the <tr>
-            const rowDateStr = $(this).data('date'); // e.g., "2025-03-04"
-            const rowDate = new Date(rowDateStr);
-            rowDate.setHours(12); // Normalize to avoid timezone issues
-
-            if (rowDate >= fromDate && rowDate <= toDate) {
-                $(this).show();
+            if (spaceBelow < 260 && spaceAbove > 260) {
+                $popup.addClass('bottom-full mb-1');
             } else {
-                $(this).hide();
+                $popup.addClass('top-full mt-1');
             }
+
+            $popup.removeClass('hidden');
         });
 
-        $('#usDateFilterPopup').addClass('hidden');
-    });
+    $(document)
+        .off('click.usDateApply')
+        .on('click.usDateApply', '#applyUsDateFilterBtn', function () {
+            const from = $('#usDateFilterFrom').val();
+            const to = $('#usDateFilterTo').val();
 
-    // Clear filter
-    $('#clearUsDateFilterBtn').on('click', function () {
-        $('#usDateFilterFrom').val('');
-        $('#usDateFilterTo').val('');
-        $('#usDateFilterInput').val('');
+            if (!from || !to) {
+                alert('Please select both dates.');
+                return;
+            }
 
-        $('#us-client-body tr').show();
-    });
+            if (from > to) {
+                alert('From Date cannot be later than To Date.');
+                return;
+            }
+
+            $('#usDateFilterInput').val(`${from} to ${to}`);
+            applyClientPaymentFilters('us');
+            $('#usDateFilterPopup').addClass('hidden');
+        });
+
+    $(document)
+        .off('click.usDateClear')
+        .on('click.usDateClear', '#clearUsDateFilterBtn', function () {
+            $('#usDateFilterFrom').val('');
+            $('#usDateFilterTo').val('');
+            $('#usDateFilterInput').val('');
+
+            applyClientPaymentFilters('us');
+        });
+
+    $(document)
+        .off('click.usDateOutside')
+        .on('click.usDateOutside', function (e) {
+            if (!$(e.target).closest('#usDateFilterPopup, #usDateFilterInput').length) {
+                $('#usDateFilterPopup').addClass('hidden');
+            }
+        });
 
     $('#usFilteredExcelBtn').on('click', function () {
         const wb = XLSX.utils.book_new();
@@ -651,28 +733,12 @@ function onSheetChange(name) {
         XLSX.writeFile(wb, "us_client_filtered.xlsx");
     });
 
-    $(document).on('input', '.column-filter', function () {
-        const filters = [];
-
-        // Store each filter value along with its column index
-        $('.column-filter').each(function () {
-            filters.push({
-                index: $(this).data('index'),
-                value: $(this).val().toLowerCase()
-            });
+    // US column filters
+    $(document)
+        .off('input.usColumnFilter')
+        .on('input.usColumnFilter', '.us-client-wrapper .column-filter', function () {
+            applyClientPaymentFilters('us');
         });
-
-        // Apply filters to each row
-        $('#us-client-body tr').each(function () {
-            const cells = $(this).find('td');
-            const visible = filters.every(filter => {
-                if (!filter.value) return true;
-                return cells.eq(filter.index).text().toLowerCase().includes(filter.value);
-            });
-
-            $(this).toggle(visible);
-        });
-    });
 
 
     // =======================
@@ -765,66 +831,66 @@ function onSheetChange(name) {
         }
     });
 
-    $('#sqDateFilterInput').on('click', function () {
-        const $popup = $('#sqDateFilterPopup');
-        const inputRect = this.getBoundingClientRect();
-        const spaceBelow = window.innerHeight - inputRect.bottom;
-        const spaceAbove = inputRect.top;
+    // SQ date filter — delegated handlers work with dynamically rendered sheets
+    $(document)
+        .off('click.sqDatePopup')
+        .on('click.sqDatePopup', '#sqDateFilterInput', function (e) {
+            e.stopPropagation();
 
-        // Show popup and decide direction
-        $popup.removeClass('top-full bottom-full mt-1 mb-1');
+            const $popup = $('#sqDateFilterPopup');
+            const inputRect = this.getBoundingClientRect();
+            const spaceBelow = window.innerHeight - inputRect.bottom;
+            const spaceAbove = inputRect.top;
 
-        if (spaceBelow < 260 && spaceAbove > 260) {
-            $popup.addClass('bottom-full mb-1'); // show above
-        } else {
-            $popup.addClass('top-full mt-1'); // show below
-        }
+            $popup.removeClass('top-full bottom-full mt-1 mb-1');
 
-        $popup.removeClass('hidden');
-    });
-
-    $(document).on('click', function (e) {
-        if (!$(e.target).closest('#sqDateFilterPopup, #sqDateFilterInput').length) {
-            $('#sqDateFilterPopup').addClass('hidden');
-        }
-    });
-
-    $('#applySqDateFilterBtn').on('click', function () {
-        const from = $('#sqDateFilterFrom').val();
-        const to = $('#sqDateFilterTo').val();
-
-        if (!from || !to) {
-            alert("Please select both dates.");
-            return;
-        }
-
-        const fromDate = new Date(from);
-        const toDate = new Date(to);
-        toDate.setHours(23, 59, 59, 999); // Include full day
-
-        $('#sq-client-body tr').each(function () {
-            // Use raw data-date from the <tr>
-            const rowDateStr = $(this).data('date'); // e.g., "2025-03-04"
-            const rowDate = new Date(rowDateStr);
-            rowDate.setHours(12); // Normalize to avoid timezone issues
-
-            if (rowDate >= fromDate && rowDate <= toDate) {
-                $(this).show();
+            if (spaceBelow < 260 && spaceAbove > 260) {
+                $popup.addClass('bottom-full mb-1');
             } else {
-                $(this).hide();
+                $popup.addClass('top-full mt-1');
             }
+
+            $popup.removeClass('hidden');
         });
 
-        $('#sqDateFilterPopup').addClass('hidden');
-    });
+    $(document)
+        .off('click.sqDateApply')
+        .on('click.sqDateApply', '#applySqDateFilterBtn', function () {
+            const from = $('#sqDateFilterFrom').val();
+            const to = $('#sqDateFilterTo').val();
 
-    $('#clearSqDateFilterBtn').on('click', function () {
-        $('#sqDateFilterFrom').val('');
-        $('#sqDateFilterTo').val('');
-        $('#sqDateFilterInput').val('');
+            if (!from || !to) {
+                alert('Please select both dates.');
+                return;
+            }
 
-        $('#sq-client-body tr').show();
-    });
+            if (from > to) {
+                alert('From Date cannot be later than To Date.');
+                return;
+            }
+
+            $('#sqDateFilterInput').val(`${from} to ${to}`);
+            applyClientPaymentFilters('sq');
+            $('#sqDateFilterPopup').addClass('hidden');
+        });
+
+    $(document)
+        .off('click.sqDateClear')
+        .on('click.sqDateClear', '#clearSqDateFilterBtn', function () {
+            $('#sqDateFilterFrom').val('');
+            $('#sqDateFilterTo').val('');
+            $('#sqDateFilterInput').val('');
+
+            applyClientPaymentFilters('sq');
+        });
+
+    $(document)
+        .off('click.sqDateOutside')
+        .on('click.sqDateOutside', function (e) {
+            if (!$(e.target).closest('#sqDateFilterPopup, #sqDateFilterInput').length) {
+                $('#sqDateFilterPopup').addClass('hidden');
+            }
+        });
 
     $('#sqFilteredExcelBtn').on('click', function () {
         const wb = XLSX.utils.book_new();
@@ -846,28 +912,12 @@ function onSheetChange(name) {
         XLSX.writeFile(wb, "sq_client_filtered.xlsx");
     });
 
-    $(document).on('input', '.column-filter', function () {
-        const filters = [];
-
-        // Store each filter value along with its column index
-        $('.column-filter').each(function () {
-            filters.push({
-                index: $(this).data('index'),
-                value: $(this).val().toLowerCase()
-            });
+    // SQ column filters
+    $(document)
+        .off('input.sqColumnFilter')
+        .on('input.sqColumnFilter', '.sq-client-wrapper .column-filter', function () {
+            applyClientPaymentFilters('sq');
         });
-
-        // Apply filters to each row
-        $('#sq-client-body tr').each(function () {
-            const cells = $(this).find('td');
-            const visible = filters.every(filter => {
-                if (!filter.value) return true;
-                return cells.eq(filter.index).text().toLowerCase().includes(filter.value);
-            });
-
-            $(this).toggle(visible);
-        });
-    });
 
     $(document)
       .off('click.createSheetOpen')
@@ -1243,6 +1293,8 @@ function loadUSClients() {
       'AED ' + total.toLocaleString(undefined, { minimumFractionDigits: 2 })
     );
 
+    applyClientPaymentFilters('us');
+
     // cache for Summary/Beneficiary (optional)
     window.usTotal = total;
     try { localStorage.setItem('usTotal', String(total)); } catch {}
@@ -1310,6 +1362,9 @@ function loadSQClients() {
         $('#sq-total-amount').text(
             'AED ' + parseFloat(data.totalAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })
         );
+
+        applyClientPaymentFilters('sq');
+
         // cache it so Summary can use immediately on next visit/refresh
         try {
             window.sqTotal = Number(data.totalAmount) || 0;
@@ -1431,12 +1486,12 @@ function renderLocalRows(rows) {
     const rowInc = Number(r.total_inc_vat) || 0;
     grandInc += rowInc;
 
-    // If items are present inline, render them; else lazy-load placeholder
-    let itemRowsHtml = `<tr class="ls-items-placeholder">
-        <td colspan="9" class="p-3 text-sm text-gray-500">Expand to load items…</td>
-      </tr>`;
+    // Render inline items when available.
+    // Otherwise, keep the Items table empty until the row is opened.
+    let itemRowsHtml = '';
+
     if (Array.isArray(r.items)) {
-      itemRowsHtml = buildEditableItemRowsHtml(r.items, pstat);
+        itemRowsHtml = buildEditableItemRowsHtml(r.items, pstat);
     }
     
     const actionCell = showActions ? `
@@ -1455,7 +1510,9 @@ function renderLocalRows(rows) {
 
     // MASTER row
     const $master = $(`
-      <tr class="group hover:bg-gray-50 master-row" data-id="${id}" data-date="${ymd}">
+      <tr class="group hover:bg-blue-50/60 master-row cursor-pointer transition-colors"
+        data-id="${id}"
+        data-date="${ymd}">
         <td class="px-3 py-2 align-top">${i + 1}</td>
         <td class="px-3 py-2 align-top">${dateUi}</td>
         <td class="px-3 py-2 align-top">${client}</td>
@@ -1497,51 +1554,186 @@ function renderLocalRows(rows) {
       </tr>
     `).addClass('hidden'); // collapsed by default
 
+    // If items were included in the initial response, mark them as loaded
+    if (Array.isArray(r.items)) {
+        $detail.data('loaded', 1);
+
+        window.localItemsCache = window.localItemsCache || {};
+        window.localItemsCache[id] = r.items;
+    }
+
     $body.append($master, $detail);
 
     // Baselines & UI inits
     setItemsBaseline($detail, getItemsFromDetail($detail));
-    updateRowDirtyUI($detail);
-    $detail.find('.auto-grow').each(function () { autosizeTextarea(this); });
-    refreshSerialVisibility($detail);
-    autoGrowTextareas($detail);
-  });
+        updateRowDirtyUI($detail);
+        $detail.find('.auto-grow').each(function () { autosizeTextarea(this); });
+        refreshSerialVisibility($detail);
+        autoGrowTextareas($detail);
+    });
 
-  // Totals / counts
-  $('#localTotalSales').text(fmtAED(grandInc));
-  $('#localTotalCount').text(`${rows.length} record${rows.length === 1 ? '' : 's'}`);
+    // Initial totals
+    $('#localTotalSales').text(fmtAED(grandInc));
+    $('#localTotalCount').text(`${rows.length} record${rows.length === 1 ? '' : 's'}`);
 
-  initTippy();
+    // Reapply the currently selected date filter after rendering
+    applyLocalSalesDateFilter();
+
+    initTippy();
 }
+
+// ---------- Local Sales: date filter and visible totals ----------
+
+function applyLocalSalesDateFilter() {
+    const fromDate = ($('#lsDateFrom').val() || '').trim();
+    const toDate = ($('#lsDateTo').val() || '').trim();
+
+    const $body = $('#localSalesBody');
+    const $masterRows = $body.children('tr.master-row');
+
+    let visibleTotal = 0;
+    let visibleCount = 0;
+
+    // Remove previous filter empty message
+    $body.children('.ls-filter-empty').remove();
+
+    $masterRows.each(function () {
+        const $master = $(this);
+        const rowDate = String($master.attr('data-date') || '').slice(0, 10);
+
+        let matches = true;
+
+        if (fromDate && rowDate < fromDate) {
+            matches = false;
+        }
+
+        if (toDate && rowDate > toDate) {
+            matches = false;
+        }
+
+        const id = $master.attr('data-id');
+        const $detail = $body.children(
+            `tr.detail-row[data-parent="${id}"], tr.detail-row[data-id="${id}"]`
+        );
+
+        if (matches) {
+            $master.show();
+
+            // Keep detail rows collapsed while filtering
+            $detail
+                .addClass('hidden')
+                .css('display', 'none');
+
+            const amountText = $master.find('.ls-total-cell').text() || '0';
+            const amount = parseFloat(
+                amountText.replace(/[^0-9.-]/g, '')
+            ) || 0;
+
+            visibleTotal += amount;
+            visibleCount++;
+        } else {
+            $master.hide();
+            $detail.hide();
+        }
+    });
+
+    // Show an empty message when no rows match
+    if ($masterRows.length > 0 && visibleCount === 0) {
+        $body.append(`
+            <tr class="ls-filter-empty">
+                <td colspan="6" class="px-3 py-6 text-center text-gray-500">
+                    No sales records found for the selected date range.
+                </td>
+            </tr>
+        `);
+    }
+
+    // Update only the Local Sales display totals
+    $('#localTotalSales').text(fmtAED(visibleTotal));
+
+    const totalCount = $masterRows.length;
+
+    $('#localTotalCount').text(
+        fromDate || toDate
+            ? `${visibleCount} of ${totalCount} records`
+            : `${totalCount} record${totalCount === 1 ? '' : 's'}`
+    );
+}
+
+// Apply filter
+$(document)
+    .off('click.lsApplyDateFilter')
+    .on('click.lsApplyDateFilter', '#lsApplyDateFilter', function () {
+        const fromDate = $('#lsDateFrom').val();
+        const toDate = $('#lsDateTo').val();
+
+        if (fromDate && toDate && fromDate > toDate) {
+            alert('From Date cannot be later than To Date.');
+            return;
+        }
+
+        applyLocalSalesDateFilter();
+    });
+
+// Clear filter
+$(document)
+    .off('click.lsClearDateFilter')
+    .on('click.lsClearDateFilter', '#lsClearDateFilter', function () {
+        $('#lsDateFrom').val('');
+        $('#lsDateTo').val('');
+
+        applyLocalSalesDateFilter();
+    });
 
 // ---------- Local Sales: expand/collapse, modal, CRUD ----------
 function initLocalLogic() {
-    // toggle detail
+    // ---------- Local Sales: expand / collapse ----------
     $(document)
         .off('click.lsRowToggle')
-        .on('click.lsRowToggle', '#localSalesBody > tr:not(.detail-row)', function (e) {
-            if ($(e.target).closest('.actions-cell,button,a,.bi,input,select,textarea,label').length) return;
+        .on('click.lsRowToggle', '#localSalesBody > tr.master-row', function (e) {
 
-            const id = $(this).data('id');
-            const $detail = $(`tr.detail-row[data-parent="${id}"], tr.detail-row[data-id="${id}"]`);
-            const wasHidden = $detail.hasClass('hidden');
-
-            // close all details first
-            $('#localSalesBody tr.detail-row').addClass('hidden');
-
-            if (wasHidden) {
-                // if already rendered with inputs (draft or previously loaded), just show
-                if ($detail.find('.ls-items-body :input').length) {
-                    $detail.removeClass('hidden');
-                    return;
-                }
-                // first open → lazy load items (persisted rows)
-                loadLocalItemsOnce($detail, id).always(() => {
-                    $detail.removeClass('hidden');
-                    autoGrowTextareas($detail);
-                    updateRowDirtyUI($detail);
-                });
+            // Keep action buttons and form controls working normally
+            if ($(e.target).closest(
+                '.actions-cell, button, a, input, select, textarea, label'
+            ).length) {
+                return;
             }
+
+            const id = String($(this).attr('data-id') || '');
+
+            if (!id) return;
+
+            const $detail = $('#localSalesBody > tr.detail-row').filter(function () {
+                return String($(this).attr('data-parent')) === id;
+            }).first();
+
+            if (!$detail.length) {
+                console.error('Local Sales detail row not found:', id);
+                return;
+            }
+
+            // Was this particular row already expanded?
+            const wasOpen = $detail.data('expanded') === true;
+
+            // Close all detail panels
+            $('#localSalesBody > tr.detail-row')
+                .data('expanded', false)
+                .addClass('hidden')
+                .css('display', 'none');
+
+            // Clicking the same open row closes it
+            if (wasOpen) {
+                return;
+            }
+
+            // Open immediately — do not wait for the AJAX request
+            $detail
+                .data('expanded', true)
+                .removeClass('hidden')
+                .css('display', 'table-row');
+
+            // Load the items in the background
+            loadLocalItemsOnce($detail, id);
         });
 
     // open Quick-add modal
@@ -1575,7 +1767,10 @@ function initLocalLogic() {
         const [$m, $d] = buildLocalDraftRow({ id: draftId, idx, date: dateUi, client, desc });
         $m.attr('data-date', ymd);
         $('#localSalesBody').append($m).append($d);
-        $d.removeClass('hidden');
+        $d
+            .data('expanded', true)
+            .removeClass('hidden')
+            .css('display', 'table-row');
 
         // start with one item; prefill description from header "Brief Description"
         const $first = addLocalItemRow($d);
@@ -2044,26 +2239,64 @@ function buildEditableItemRowsHtml(items, defaultStatus = 'pending') {
 }
 
 function loadLocalItemsOnce($detail, id) {
+    window.localItemsCache = window.localItemsCache || {};
+
+    // Already loaded, including when there are zero items
     if ($detail.data('loaded') === 1) {
         return $.Deferred().resolve(window.localItemsCache[id] || []).promise();
     }
 
-    if (window.localItemsCache[id]) {
-        renderItemsIntoDetail($detail, window.localItemsCache[id]);
-        return $.Deferred().resolve(window.localItemsCache[id]).promise();
+    // A request for this row is already running — reuse it
+    const existingRequest = $detail.data('loading');
+
+    if (existingRequest) {
+        return existingRequest;
     }
 
-    return $.getJSON(investmentUrl(`local-sales/${id}/items`))
-        .done(res => {
-            const items = Array.isArray(res?.data) ? res.data : [];
-            window.localItemsCache[id] = items;      // cache fresh copy
-            renderItemsIntoDetail($detail, items);   // use the new renderer
-        })
-        .fail(() => {
-            $detail.find('.ls-items-body')
-                .empty()
-                .append(`<tr><td colspan="9" class="p-3 text-center text-red-600">Failed to load items.</td></tr>`);
+    // Use cached items if available
+    if (Object.prototype.hasOwnProperty.call(window.localItemsCache, id)) {
+        const items = window.localItemsCache[id];
+
+        renderItemsIntoDetail($detail, items);
+        $detail.data('loaded', 1);
+
+        return $.Deferred().resolve(items).promise();
+    }
+
+    // Fetch items only once
+    const request = $.getJSON(
+        investmentUrl(`local-sales/${encodeURIComponent(id)}/items`)
+    );
+
+    $detail.data('loading', request);
+
+    request.done(function (res) {
+        const items = Array.isArray(res?.data) ? res.data : [];
+
+        window.localItemsCache[id] = items;
+
+        renderItemsIntoDetail($detail, items);
+
+        // Mark loaded even if the sale has no items
+        $detail.data('loaded', 1);
+
+        autoGrowTextareas($detail);
+        updateRowDirtyUI($detail);
+    });
+
+    request.fail(function (xhr) {
+        console.error('Failed to load Local Sales items:', {
+            id: id,
+            status: xhr.status,
+            response: xhr.responseText
         });
+    });
+
+    request.always(function () {
+        $detail.removeData('loading');
+    });
+
+    return request;
 }
 
 function toISODateSafe(s) {

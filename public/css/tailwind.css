@@ -277,6 +277,45 @@ html.is-cycle-closed textarea:not(.allow-when-closed) {
   opacity: .55;
 }
 
+/* ==========================================
+   CLOSED CYCLE - ENABLE FILTER CONTROLS
+   Filters are allowed; editing remains disabled
+========================================== */
+
+/* US Client Payment and SQ Sheet column filters */
+html.is-cycle-closed .us-client-wrapper .column-filter,
+html.is-cycle-closed .sq-client-wrapper .column-filter,
+
+/* US date filters */
+html.is-cycle-closed #usDateFilterInput,
+html.is-cycle-closed #usDateFilterFrom,
+html.is-cycle-closed #usDateFilterTo,
+
+/* SQ date filters */
+html.is-cycle-closed #sqDateFilterInput,
+html.is-cycle-closed #sqDateFilterFrom,
+html.is-cycle-closed #sqDateFilterTo,
+
+/* Local Sales date filters */
+html.is-cycle-closed #lsDateFrom,
+html.is-cycle-closed #lsDateTo {
+    pointer-events: auto !important;
+    opacity: 1 !important;
+}
+
+/* Keep date filter action buttons visible */
+html.is-cycle-closed #applyUsDateFilterBtn,
+html.is-cycle-closed #clearUsDateFilterBtn,
+html.is-cycle-closed #applySqDateFilterBtn,
+html.is-cycle-closed #clearSqDateFilterBtn,
+html.is-cycle-closed #lsApplyDateFilter,
+html.is-cycle-closed #lsClearDateFilter {
+    display: block !important;
+    pointer-events: auto !important;
+    opacity: 1 !important;
+    cursor: pointer !important;
+}
+
 /* Filters remain usable even when the cycle is closed */
 html.is-cycle-closed
 #materialSearch.allow-when-closed,

@@ -115,6 +115,7 @@ Route::middleware(['auth', 'admin', 'bump.investment'])
         // Materials
         Route::get('/gts-materials', [GtsMaterialController::class, 'index']);
         Route::get('/gts-materials/export', [GtsMaterialController::class, 'export'])->name('gts.materials.export');
+        Route::post('/gts-materials/export-filtered', [GtsMaterialController::class, 'export'])->name('gts.materials.export.filtered');
         Route::post('/gts-materials', [GtsMaterialController::class, 'store']);
         Route::put('/gts-materials/{id}', [GtsMaterialController::class, 'update']);
         Route::delete('/gts-materials/{id}', [GtsMaterialController::class, 'destroy']);

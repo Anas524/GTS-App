@@ -19,6 +19,45 @@
         </button>
     </div>
 
+    <!-- Local Sales Date Filter -->
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4 mb-4">
+        <div class="flex flex-wrap items-end gap-3">
+            <div>
+                <label for="lsDateFrom" class="block text-xs font-medium text-gray-500 mb-1">
+                    From Date
+                </label>
+                <input
+                    type="date"
+                    id="lsDateFrom"
+                    class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">
+            </div>
+
+            <div>
+                <label for="lsDateTo" class="block text-xs font-medium text-gray-500 mb-1">
+                    To Date
+                </label>
+                <input
+                    type="date"
+                    id="lsDateTo"
+                    class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">
+            </div>
+
+            <button
+                type="button"
+                id="lsApplyDateFilter"
+                class="px-4 py-2 rounded-lg bg-blue-800 text-white text-sm hover:bg-blue-900">
+                <i class="bi bi-funnel mr-1"></i> Apply Filter
+            </button>
+
+            <button
+                type="button"
+                id="lsClearDateFilter"
+                class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 text-sm hover:bg-gray-50">
+                <i class="bi bi-x-circle mr-1"></i> Clear
+            </button>
+        </div>
+    </div>
+
     <div class="bg-white shadow rounded-2xl border border-gray-100 overflow-x-auto">
         <table class="min-w-full text-sm">
             <thead class="bg-gray-50 text-gray-700">
@@ -145,7 +184,7 @@
     <div id="lsViewModal" class="fixed inset-0 hidden items-center justify-center bg-black/50 z-50 p-4">
         <div class="bg-white w-full max-w-3xl rounded-2xl shadow-xl">
             <div class="flex items-center justify-between px-6 py-4 border-b">
-                <h3 class="text-xl font-semibold">Attachment Viewer – Local Sales</h3>
+                <h3 class="text-xl font-semibold">Attachment Viewer ï¿½ Local Sales</h3>
                 <button class="text-2xl leading-none" id="lsViewClose" aria-label="Close">&times;</button>
             </div>
 

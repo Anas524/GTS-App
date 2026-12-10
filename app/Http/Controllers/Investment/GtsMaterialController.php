@@ -30,7 +30,11 @@ class GtsMaterialController extends Controller
 
     public function export(Request $request)
     {
-        // Load the isolated PhpSpreadsheet dependencies
+        $validated = $request->validate([
+            'material_ids' => ['present', 'array'],
+            'material_ids.*' => ['required', 'integer', 'distinct'],
+        ]);
+
         $autoloadPath = base_path('excel_lib/vendor/autoload.php');
 
         if (!File::exists($autoloadPath)) {
@@ -45,19 +49,30 @@ class GtsMaterialController extends Controller
 
         $cycleId = ActiveCycle::id($request);
 
-        // Keep the existing cycle filtering and ordering
-        $materials = GtsMaterial::with('items')
+        // IDs arrive in the exact order currently displayed in the table.
+        $ids = array_map('intval', $validated['material_ids']);
+
+        $materialsById = GtsMaterial::with('items')
             ->forCycle($cycleId)
-            ->orderByDesc('invoice_date')
-            ->orderByDesc('id')
-            ->get();
+            ->whereIn('id', $ids)
+            ->get()
+            ->keyBy('id');
+
+        // Reject IDs that do not belong to the active cycle.
+        if ($materialsById->count() !== count($ids)) {
+            abort(422, 'Some selected materials are invalid or no longer available.');
+        }
+
+        // Restore the exact browser table order.
+        $materials = collect($ids)->map(function ($id) use ($materialsById) {
+            return $materialsById->get($id);
+        });
 
         $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
 
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('GTS Materials');
 
-        // Column headings
         $sheet->fromArray([
             [
                 'S.No',
@@ -71,28 +86,52 @@ class GtsMaterialController extends Controller
             ],
         ], null, 'A1');
 
-        // Material rows
         $rows = $materials->values()->map(function ($material, $index) {
+
+            $totalMaterial =
+                $material->ui_total_material
+                ?? $material->total_material_buy
+                ?? $material->total_material
+                ?? 0;
+
+            $totalShipping = (float) ($material->total_shipping_cost ?? 0);
+
+            if (!$totalShipping) {
+                $totalShipping =
+                    (float) ($material->shipping_cost ?? 0) +
+                    (float) ($material->dgd ?? 0) +
+                    (float) ($material->labour ?? 0);
+            }
+
             return [
                 $index + 1,
-                $material->invoice_date?->format('Y-m-d'),
+
+                $material->invoice_date
+                    ? $material->invoice_date->format('d F Y')
+                    : '',
+
                 $material->sales_order_proforma_invoice,
                 $material->invoice_no,
                 $material->supplier_name,
                 $material->brief_description,
-                $material->total_material,
-                $material->total_shipping_cost,
+                (float) $totalMaterial,
+                $totalShipping,
             ];
         })->toArray();
 
         if (!empty($rows)) {
             $sheet->fromArray($rows, null, 'A2');
+
+            $sheet->getStyle('G2:H' . (count($rows) + 1))
+                ->getNumberFormat()
+                ->setFormatCode('"AED" #,##0.#######');
         }
 
-        // Automatically adjust column widths
         foreach (range('A', 'H') as $column) {
             $sheet->getColumnDimension($column)->setAutoSize(true);
         }
+
+        $sheet->getStyle('A1:H1')->getFont()->setBold(true);
 
         $fileName = 'GTS-Materials-Cycle-' .
             $cycleId . '-' . now()->format('Y-m-d') . '.xlsx';
@@ -105,7 +144,8 @@ class GtsMaterialController extends Controller
             },
             $fileName,
             [
-                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Content-Type' =>
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             ]
         );
     }
@@ -472,34 +512,90 @@ class GtsMaterialController extends Controller
     public function downloadAttachments(Request $request, $id)
     {
         $c = ActiveCycle::id($request);
+
         $material = GtsMaterial::forCycle($c)->findOrFail($id);
 
-        $files = [
-            'invoice' => $material->invoice_path,
-            'receipt' => $material->receipt_path,
-            'note'    => $material->note_path,
+        // Convert both new JSON-array format and old single-path format
+        // into a consistent array of file paths.
+        $getPaths = function ($raw) {
+            if (empty($raw)) {
+                return [];
+            }
+
+            $decoded = json_decode($raw, true);
+
+            if (is_array($decoded)) {
+                $paths = $decoded;
+            } else {
+                // Legacy single-file path
+                $paths = [$raw];
+            }
+
+            return array_values(array_filter(
+                $paths,
+                fn($path) => is_string($path) && trim($path) !== ''
+            ));
+        };
+
+        $attachments = [
+            'invoice' => $getPaths($material->invoice_path),
+            'receipt' => $getPaths($material->receipt_path),
+            'note'    => $getPaths($material->note_path),
         ];
 
-        $files = array_filter($files, fn($p) => $p && Storage::disk('public')->exists($p));
-        if (empty($files)) abort(404, 'No attachments to download.');
+        $disk = Storage::disk('public');
 
-        $zipName = "material_attachments_{$id}.zip";
-        $tmpDir  = storage_path('app/tmp');
-        if (!is_dir($tmpDir)) @mkdir($tmpDir, 0755, true);
+        $tmpDir = storage_path('app/tmp');
 
-        $zipPath = $tmpDir . DIRECTORY_SEPARATOR . $zipName;
-
-        $zip = new \ZipArchive();
-        if ($zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
-            abort(500, 'Could not create zip.');
+        if (!is_dir($tmpDir)) {
+            mkdir($tmpDir, 0755, true);
         }
 
-        foreach ($files as $kind => $path) {
-            $full = Storage::disk('public')->path($path);
-            $zip->addFile($full, $kind . '-' . basename($path));
+        // Unique ZIP filename avoids conflicts between simultaneous downloads.
+        $zipName = "material_attachments_{$id}.zip";
+
+        $zipPath = $tmpDir . DIRECTORY_SEPARATOR
+            . "material_attachments_{$id}_" . bin2hex(random_bytes(8)) . ".zip";
+
+        $zip = new \ZipArchive();
+
+        if ($zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
+            abort(500, 'Could not create ZIP archive.');
+        }
+
+        $addedFiles = 0;
+
+        foreach ($attachments as $kind => $paths) {
+            foreach ($paths as $index => $path) {
+
+                // Skip missing files rather than failing the entire download.
+                if (!$disk->exists($path)) {
+                    Log::warning('Material attachment missing during ZIP download', [
+                        'material_id' => $id,
+                        'type' => $kind,
+                        'path' => $path,
+                    ]);
+
+                    continue;
+                }
+
+                $fullPath = $disk->path($path);
+
+                $fileName = $kind . '-' . ($index + 1) . '-' . basename($path);
+
+                if ($zip->addFile($fullPath, $fileName)) {
+                    $addedFiles++;
+                }
+            }
         }
 
         $zip->close();
+
+        // Return 404 only when no physical attachments were found.
+        if ($addedFiles === 0) {
+            @unlink($zipPath);
+            abort(404, 'No valid attachments found for this material.');
+        }
 
         return response()->download($zipPath, $zipName, [
             'Content-Type' => 'application/zip',
